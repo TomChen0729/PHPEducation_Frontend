@@ -182,6 +182,9 @@
                     <span>標準答案</span>
 
                     <pre>{{ answer.answer }}</pre>
+                    <div v-if="answer.accepted_answers?.length" class="text-caption text-grey-7 q-mt-xs">
+                      也可以接受：{{ answer.accepted_answers.join(' 或 ') }}
+                    </div>
                   </div>
                 </div>
 

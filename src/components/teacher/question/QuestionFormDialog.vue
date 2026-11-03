@@ -250,7 +250,7 @@
                 <div class="question-form-dialog__section-title">標準答案</div>
 
                 <div class="question-form-dialog__section-description">
-                  依題幹中的（1）、（2）順序設定答案與 SOLO；每格不論答對或答錯，都記錄該格設定的 SOLO。
+                  依題幹中的（1）、（2）順序設定答案與 SOLO；每格不論答對或答錯，都記錄該格設定的 SOLO。同一格可以再加上其他也算對的答案字串。
                 </div>
               </div>
 
@@ -283,6 +283,44 @@
                     :rules="[requiredTextRule]"
                     lazy-rules
                   />
+
+                  <div class="question-form-dialog__full">
+                    <div
+                      v-for="(extra, extraIndex) in item.accepted_answers"
+                      :key="extraIndex"
+                      class="row items-center q-gutter-sm q-mb-sm"
+                    >
+                      <q-input
+                        v-model="item.accepted_answers[extraIndex]"
+                        class="col"
+                        outlined
+                        :label="`也可以接受 ${extraIndex + 1}`"
+                        hint="另一種寫法，對到任一個就算這格正確"
+                        :disable="submitting"
+                      />
+
+                      <q-btn
+                        flat
+                        round
+                        dense
+                        icon="close"
+                        color="grey-7"
+                        :disable="submitting"
+                        @click="removeAcceptedAnswer(item, extraIndex)"
+                      />
+                    </div>
+
+                    <q-btn
+                      flat
+                      dense
+                      no-caps
+                      color="blue"
+                      icon="add"
+                      label="加上其他答案"
+                      :disable="submitting"
+                      @click="addAcceptedAnswer(item)"
+                    />
+                  </div>
 
                   <q-select
                     v-model.number="item.solo"
@@ -372,7 +410,7 @@
                 <div class="question-form-dialog__section-title">錯誤行與標準修正</div>
 
                 <div class="question-form-dialog__section-description">
-                  題目內容請放完整的錯誤程式碼； 這裡只填「錯誤行號、修正後程式碼、錯誤原因」。
+                  題目內容請放完整的錯誤程式碼；這裡只填「錯誤行號、修正後程式碼、錯誤原因」。同一行可以再加上其他也算對的修正字串。
                 </div>
               </div>
 
@@ -417,6 +455,44 @@
                     :rules="[requiredTextRule]"
                     lazy-rules
                   />
+
+                  <div class="question-form-dialog__full">
+                    <div
+                      v-for="(extra, extraIndex) in item.accepted_answers"
+                      :key="extraIndex"
+                      class="row items-center q-gutter-sm q-mb-sm"
+                    >
+                      <q-input
+                        v-model="item.accepted_answers[extraIndex]"
+                        class="col"
+                        outlined
+                        :label="`也可以接受 ${extraIndex + 1}`"
+                        hint="另一種修正寫法，對到任一個就算這行正確"
+                        :disable="submitting"
+                      />
+
+                      <q-btn
+                        flat
+                        round
+                        dense
+                        icon="close"
+                        color="grey-7"
+                        :disable="submitting"
+                        @click="removeAcceptedAnswer(item, extraIndex)"
+                      />
+                    </div>
+
+                    <q-btn
+                      flat
+                      dense
+                      no-caps
+                      color="blue"
+                      icon="add"
+                      label="加上其他答案"
+                      :disable="submitting"
+                      @click="addAcceptedAnswer(item)"
+                    />
+                  </div>
 
                   <q-input
                     v-model="item.description"
@@ -761,11 +837,15 @@ type QuestionOptionForm = Omit<TeacherQuestionOptionInput, 'description' | 'solo
  * 同樣把 description
  * 在表單內固定成 string。
  */
-type QuestionSubAnswerForm = Omit<TeacherQuestionSubAnswerInput, 'description' | 'sub_id' | 'solo'> & {
+type QuestionSubAnswerForm = Omit<
+  TeacherQuestionSubAnswerInput,
+  'description' | 'sub_id' | 'solo' | 'accepted_answers'
+> & {
   sub_id: number | null;
 
   description: string;
   solo: number;
+  accepted_answers: string[];
 };
 
 /*
@@ -1000,6 +1080,8 @@ function createSubAnswers(type: TeacherQuestionType): QuestionSubAnswerForm[] {
       sub_id: type === 'debug' ? null : 1,
 
       answer: '',
+
+      accepted_answers: [],
 
       description: '',
       solo: 1,
@@ -1307,6 +1389,8 @@ function fillForm(question: TeacherQuestion) {
 
     answer: item.answer,
 
+    accepted_answers: [...(item.accepted_answers ?? [])],
+
     description: item.description ?? '',
 
     solo: item.solo ?? 1,
@@ -1490,9 +1574,23 @@ function addSubAnswer() {
 
     answer: '',
 
+    accepted_answers: [],
+
     description: '',
     solo: 1,
   });
+}
+
+function addAcceptedAnswer(item: QuestionSubAnswerForm) {
+  item.accepted_answers.push('');
+}
+
+function removeAcceptedAnswer(item: QuestionSubAnswerForm, index: number) {
+  item.accepted_answers.splice(index, 1);
+}
+
+function acceptedAnswerPayload(answers: string[]) {
+  return answers.map((answer) => answer.trim()).filter((answer) => answer !== '');
 }
 
 function removeSubAnswer(index: number) {
@@ -1683,6 +1781,8 @@ function buildRequest(): TeacherQuestionRequest {
 
       answer: item.answer.trim(),
 
+      accepted_answers: acceptedAnswerPayload(item.accepted_answers),
+
       description: item.description.trim() || null,
 
       solo: item.solo ?? 1,
@@ -1717,6 +1817,8 @@ function buildRequest(): TeacherQuestionRequest {
       sub_id: item.sub_id as number,
 
       answer: item.answer.trim(),
+
+      accepted_answers: acceptedAnswerPayload(item.accepted_answers),
 
       description: item.description.trim() || null,
     }));

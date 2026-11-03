@@ -111,6 +111,8 @@ export interface TeacherQuestionSubAnswer {
 
   answer: string;
 
+  accepted_answers: string[];
+
   description: string | null;
 
   solo: number;
@@ -120,6 +122,8 @@ export interface TeacherQuestionSubAnswerInput {
   sub_id: number;
 
   answer: string;
+
+  accepted_answers?: string[];
 
   description?: string | null;
 
