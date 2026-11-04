@@ -305,6 +305,8 @@
                   :options="bloomOptions"
                   :disable="reviewing"
                 />
+
+                <q-select v-model.number="reviewSolo" outlined emit-value map-options label="教師判定 SOLO 層級 *" :options="reviewSoloOptions" :disable="reviewing" />
               </div>
             </template>
 
@@ -315,7 +317,7 @@
                 Interpret 的每一個子答案。
               </q-banner>
 
-              <q-select v-model.number="reviewSolo" outlined emit-value map-options label="教師修正 SOLO 層級 *" :options="reviewSoloOptions" :disable="reviewing" />
+              <q-select v-model.number="reviewSolo" outlined emit-value map-options label="教師修正 SOLO 層級 *" hint="達到本題全對的 SOLO 層級即判定正確" :options="reviewSoloOptions" :disable="reviewing" />
             </template>
           </section>
         </template>
@@ -391,7 +393,10 @@ const emit = defineEmits<{
 }>();
 
 const reviewSolo = ref<number | null>(null);
-const reviewSoloOptions = [1, 2, 3, 4, 5].map((level) => ({ label: `S${level}`, value: level }));
+const reviewSoloOptions = ['預結構', '單一結構', '多結構', '關係型', '擴展抽象化'].map((title, index) => ({
+  label: `S${index + 1}・${title}`,
+  value: index + 1,
+}));
 
 const reviewBloomId = ref<string | null>(null);
 
@@ -508,12 +513,14 @@ const canSubmitReview = computed(() => {
     return false;
   }
 
+  const hasValidSolo = reviewSolo.value !== null && reviewSolo.value >= 1 && reviewSolo.value <= 5;
+
   if (props.record.question_type === 'coding') {
-    return Boolean(reviewBloomId.value);
+    return Boolean(reviewBloomId.value) && hasValidSolo;
   }
 
   // 教師覆核選取的 SOLO 會直接寫回整題紀錄。
-  return reviewSolo.value !== null && reviewSolo.value >= 1 && reviewSolo.value <= 5;
+  return hasValidSolo;
 });
 
 watch(
@@ -552,7 +559,30 @@ function resetReviewState() {
 
   reviewBloomId.value = props.record.bloom_id;
 
-  reviewSolo.value = props.record.solo ?? null;
+  reviewSolo.value = props.record.solo ?? aiSuggestedSolo();
+}
+
+function aiSuggestedSolo(): number | null {
+  const feedback = props.record?.ai_feedback;
+  let solo: unknown = null;
+
+  if (typeof feedback === 'string') {
+    try {
+      solo = (JSON.parse(feedback) as { solo?: unknown }).solo;
+    } catch {
+      return null;
+    }
+  } else if (feedback && typeof feedback === 'object') {
+    solo = (feedback as { solo?: unknown }).solo;
+  }
+
+  if (typeof solo !== 'string' && typeof solo !== 'number') {
+    return null;
+  }
+
+  const level = Number(String(solo).replace(/^S/i, ''));
+
+  return Number.isInteger(level) && level >= 1 && level <= 5 ? level : null;
 }
 
 function studentSub(subId: number) {
@@ -576,6 +606,10 @@ function submitReview() {
     return;
   }
 
+  if (reviewSolo.value === null || reviewSolo.value < 1 || reviewSolo.value > 5) {
+    return;
+  }
+
   if (props.record.question_type === 'coding') {
     if (!reviewBloomId.value) {
       return;
@@ -583,12 +617,9 @@ function submitReview() {
 
     emit('submit', {
       bloom_id: reviewBloomId.value,
+      solo: reviewSolo.value as 1 | 2 | 3 | 4 | 5,
     });
 
-    return;
-  }
-
-  if (reviewSolo.value === null || reviewSolo.value < 1 || reviewSolo.value > 5) {
     return;
   }
 

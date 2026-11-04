@@ -135,14 +135,15 @@ export interface TeacherQuestionRecordResponse {
  * ============================================================
  *
  * Coding：
- * { bloom_id: 'B42' }
+ * { bloom_id: 'B42', solo: 1 | 2 | 3 | 4 | 5 }（Bloom 決定是否答對，SOLO 必填）
  *
  * Other Types：
- * { solo: 1 | 2 }
+ * { solo: 1 | 2 | 3 | 4 | 5 }（達到該題全對的 SOLO 才算答對；S5 僅能由老師覆核給定）
  */
 
 export interface TeacherCodingRecordReviewRequest {
   bloom_id: string;
+  solo: 1 | 2 | 3 | 4 | 5;
 }
 
 export interface TeacherGeneralRecordReviewRequest {

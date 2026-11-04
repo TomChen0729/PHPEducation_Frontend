@@ -157,7 +157,7 @@
                 </div>
 
                 <div class="question-form-dialog__section-description">
-                  選擇正確答案，並為每個選項設定 SOLO；學生選取後不論答對或答錯，都記錄該選項的 SOLO。
+                  選擇正確答案後，正解的 SOLO 依 Bloom 自動帶入（B11 為 S2、其他為 S3），其他選項為 S1，可再自行調整；學生選哪個選項，就記錄該選項的 SOLO。
                 </div>
               </div>
 
@@ -250,7 +250,7 @@
                 <div class="question-form-dialog__section-title">標準答案</div>
 
                 <div class="question-form-dialog__section-description">
-                  依題幹中的（1）、（2）順序設定答案與 SOLO；每格不論答對或答錯，都記錄該格設定的 SOLO。同一格可以再加上其他也算對的答案字串。
+                  依題幹中的（1）、（2）順序設定答案與 SOLO；SOLO 依 Bloom 自動帶入（B11 為 S2、其他為 S3），可再自行調整。該格答對記錄設定的 SOLO，答錯一律為 S1。同一格可以再加上其他也算對的答案字串。
                 </div>
               </div>
 
@@ -794,7 +794,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, nextTick, reactive, ref, watch } from 'vue';
 
 import type { QForm } from 'quasar';
 
@@ -1017,6 +1017,19 @@ const questionTypeOptions: {
 
 /*
  * ============================================================
+ * Bloom × SOLO 評量表
+ * ============================================================
+ *
+ * 答錯為 S1；答對時 B11 為 S2、其他 Bloom 為 S3（與 Backend 預設一致）。
+ */
+const WRONG_SOLO = 1;
+
+function defaultCorrectSolo(bloomId: string | null): number {
+  return (bloomId ?? '').toUpperCase() === 'B11' ? 2 : 3;
+}
+
+/*
+ * ============================================================
  * Default Form
  * ============================================================
  */
@@ -1027,25 +1040,25 @@ function createChoiceOptions(): QuestionOptionForm[] {
       title: '',
       description: '',
       is_answer: false,
-      solo: 1,
+      solo: WRONG_SOLO,
     },
     {
       title: '',
       description: '',
       is_answer: false,
-      solo: 1,
+      solo: WRONG_SOLO,
     },
     {
       title: '',
       description: '',
       is_answer: false,
-      solo: 1,
+      solo: WRONG_SOLO,
     },
     {
       title: '',
       description: '',
       is_answer: false,
-      solo: 1,
+      solo: WRONG_SOLO,
     },
   ];
 }
@@ -1056,18 +1069,21 @@ function createTrueFalseOptions(): QuestionOptionForm[] {
       title: '正確',
       description: '',
       is_answer: false,
-      solo: 1,
+      solo: WRONG_SOLO,
     },
     {
       title: '錯誤',
       description: '',
       is_answer: false,
-      solo: 1,
+      solo: WRONG_SOLO,
     },
   ];
 }
 
-function createSubAnswers(type: TeacherQuestionType): QuestionSubAnswerForm[] {
+function createSubAnswers(
+  type: TeacherQuestionType,
+  bloomId: string | null,
+): QuestionSubAnswerForm[] {
   return [
     {
       /*
@@ -1084,7 +1100,7 @@ function createSubAnswers(type: TeacherQuestionType): QuestionSubAnswerForm[] {
       accepted_answers: [],
 
       description: '',
-      solo: 1,
+      solo: defaultCorrectSolo(bloomId),
     },
   ];
 }
@@ -1234,7 +1250,14 @@ const correctOptionIndex = computed<number | null>({
 
   set(selectedIndex) {
     form.options.forEach((option, index) => {
-      option.is_answer = index === selectedIndex;
+      const isAnswer = index === selectedIndex;
+
+      // 換正解時，新正解帶入 Bloom 預設 SOLO，原正解改回 S1。
+      if (option.is_answer !== isAnswer) {
+        option.solo = isAnswer ? defaultCorrectSolo(form.bloom_id) : WRONG_SOLO;
+      }
+
+      option.is_answer = isAnswer;
     });
   },
 });
@@ -1267,6 +1290,20 @@ function requiredKnowledgeCardsRule(value: number[]) {
  * ============================================================
  */
 
+/*
+ * 載入或重設表單時 Bloom 也會跟著變，這時不能依 Bloom 覆寫既有的 SOLO。
+ * 須在表單資料都改完後呼叫，nextTick 才會排在 Bloom watcher 之後。
+ */
+let syncingForm = false;
+
+function pauseBloomSoloSync() {
+  syncingForm = true;
+
+  void nextTick(() => {
+    syncingForm = false;
+  });
+}
+
 function resetForm() {
   Object.assign(form, createEmptyForm());
 
@@ -1275,6 +1312,8 @@ function resetForm() {
   b11SelectionAdjusted.value = false;
 
   formRef.value?.resetValidation();
+
+  pauseBloomSoloSync();
 }
 
 const INTERPRET_CODE_MARKER = '<!--code-stem-->';
@@ -1370,7 +1409,7 @@ function fillForm(question: TeacherQuestion) {
 
     is_answer: option.is_answer,
 
-    solo: option.solo ?? 1,
+    solo: option.solo ?? (option.is_answer ? defaultCorrectSolo(question.bloom_id) : WRONG_SOLO),
   }));
 
   /*
@@ -1393,7 +1432,7 @@ function fillForm(question: TeacherQuestion) {
 
     description: item.description ?? '',
 
-    solo: item.solo ?? 1,
+    solo: item.solo ?? defaultCorrectSolo(question.bloom_id),
   }));
 
   if (form.type === 'interpret') {
@@ -1403,7 +1442,7 @@ function fillForm(question: TeacherQuestion) {
 
     form.interpret_answer_description = firstAnswer?.description ?? '';
 
-    form.sub_answers = createSubAnswers('interpret');
+    form.sub_answers = createSubAnswers('interpret', question.bloom_id);
   } else {
     form.interpret_answer = '';
 
@@ -1425,12 +1464,14 @@ function fillForm(question: TeacherQuestion) {
   }
 
   if (['fill', 'debug', 'interpret'].includes(form.type) && form.sub_answers.length === 0) {
-    form.sub_answers = createSubAnswers(form.type);
+    form.sub_answers = createSubAnswers(form.type, question.bloom_id);
   }
 
   localError.value = '';
 
   formRef.value?.resetValidation();
+
+  pauseBloomSoloSync();
 }
 
 function initializeForm() {
@@ -1461,6 +1502,40 @@ watch(
     if (form.knowledge_card_ids.length > 1) {
       form.knowledge_card_ids = form.knowledge_card_ids.slice(0, 1);
       b11SelectionAdjusted.value = true;
+    }
+  },
+);
+
+/*
+ * 老師改 Bloom 時，正解選項與填空格的 SOLO 跟著換成新的 Bloom 預設；
+ * 已手動改成其他層級的不覆寫。
+ */
+watch(
+  () => form.bloom_id,
+  (bloomId, previousBloomId) => {
+    if (syncingForm) {
+      return;
+    }
+
+    const previousSolo = defaultCorrectSolo(previousBloomId);
+    const nextSolo = defaultCorrectSolo(bloomId);
+
+    if (previousSolo === nextSolo) {
+      return;
+    }
+
+    form.options.forEach((option) => {
+      if (option.is_answer && option.solo === previousSolo) {
+        option.solo = nextSolo;
+      }
+    });
+
+    if (form.type === 'fill') {
+      form.sub_answers.forEach((item) => {
+        if (item.solo === previousSolo) {
+          item.solo = nextSolo;
+        }
+      });
     }
   },
 );
@@ -1504,14 +1579,14 @@ function handleTypeChange(type: TeacherQuestionType) {
     case 'debug':
       form.options = [];
 
-      form.sub_answers = createSubAnswers(type);
+      form.sub_answers = createSubAnswers(type, form.bloom_id);
 
       break;
 
     case 'interpret':
       form.options = [];
 
-      form.sub_answers = createSubAnswers('interpret');
+      form.sub_answers = createSubAnswers('interpret', form.bloom_id);
 
       form.question_content = '';
 
@@ -1547,7 +1622,7 @@ function addOption() {
     description: '',
 
     is_answer: false,
-    solo: 1,
+    solo: WRONG_SOLO,
   });
 }
 
@@ -1577,7 +1652,7 @@ function addSubAnswer() {
     accepted_answers: [],
 
     description: '',
-    solo: 1,
+    solo: defaultCorrectSolo(form.bloom_id),
   });
 }
 
@@ -1767,7 +1842,7 @@ function buildRequest(): TeacherQuestionRequest {
 
       is_answer: option.is_answer,
 
-      solo: option.solo ?? 1,
+      solo: option.solo ?? (option.is_answer ? defaultCorrectSolo(form.bloom_id) : WRONG_SOLO),
     }));
   }
 
@@ -1775,7 +1850,7 @@ function buildRequest(): TeacherQuestionRequest {
    * Fill
    */
   if (form.type === 'fill') {
-    // 每個填空格只送一個 solo；不論該格答對或答錯，都記錄這個設定值。
+    // 每個填空格只送一個 solo：該格答對時記錄這個值，答錯一律為 S1（Backend 判定）。
     payload.sub_answers = form.sub_answers.map((item, index) => ({
       sub_id: index + 1,
 
@@ -1785,7 +1860,7 @@ function buildRequest(): TeacherQuestionRequest {
 
       description: item.description.trim() || null,
 
-      solo: item.solo ?? 1,
+      solo: item.solo ?? defaultCorrectSolo(form.bloom_id),
     }));
   }
 
