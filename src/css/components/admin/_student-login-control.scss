@@ -1,0 +1,72 @@
+.student-login-control-card {
+  width: 100%;
+  border-radius: 14px;
+
+  .q-card__section {
+    padding: 22px 24px;
+  }
+
+  &__title {
+    color: #2f2a36;
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  &__description {
+    margin-top: 5px;
+    color: #746f7c;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  &__error {
+    margin-top: 16px;
+  }
+
+  &__loading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 22px;
+    color: #746f7c;
+    font-size: 13px;
+  }
+
+  &__switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    margin-top: 22px;
+    padding-top: 20px;
+    border-top: 1px solid #eeeaf4;
+  }
+
+  &__switch-title {
+    color: #2f2a36;
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  &__switch-description {
+    margin-top: 4px;
+    color: #746f7c;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  &__toggle-wrap {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 10px;
+  }
+}
+
+@media (max-width: 600px) {
+  .student-login-control-card {
+    &__switch-row {
+      align-items: flex-start;
+    }
+  }
+}

@@ -1,0 +1,33 @@
+.student-login-setting-page {
+  min-height: 100%;
+  padding: 24px;
+  background: #f7f5fb;
+
+  &__back {
+    margin: -6px 0 10px -8px;
+    font-weight: 600;
+  }
+
+  &__header {
+    margin-bottom: 22px;
+  }
+
+  &__title {
+    margin: 0;
+    color: #2f2a36;
+    font-size: 28px;
+    font-weight: 700;
+  }
+
+  &__description {
+    margin: 6px 0 0;
+    color: #746f7c;
+    line-height: 1.7;
+  }
+}
+
+@media (max-width: 767px) {
+  .student-login-setting-page {
+    padding: 16px;
+  }
+}

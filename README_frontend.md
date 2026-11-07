@@ -3,7 +3,7 @@
 PHPEducation 教學網站前端專案。
 
 本專案使用 **Vue 3 + Quasar + TypeScript** 開發，採前後端分離架構。  
-本 README 依 **2026-10-20 最新前端程式與目前 Backend API** 整理，內容以目前實際存在於前端、且 Backend 已支援的功能為準。
+本 README 依 **2026-11-08 最新前端程式與目前 Backend API** 整理，內容以目前實際存在於前端、且 Backend 已支援的功能為準。
 
 ---
 
@@ -48,6 +48,7 @@ src/
 │  ├─ auth.api.ts
 │  ├─ dashboard.api.ts
 │  ├─ admin-user-management.api.ts
+│  ├─ admin-student-login.api.ts
 │  ├─ teacher-application.api.ts
 │  ├─ teacher-course.api.ts
 │  ├─ teacher-course-student.api.ts
@@ -100,6 +101,7 @@ src/
 │        └─ StatsHeatmapTable.vue
 │
 ├─ composables/
+│  ├─ useStudentLoginSetting.ts
 │  ├─ useStudentKnowledgeCardQuiz.ts
 │  ├─ useStudentLearningProgress.ts
 │  ├─ useStudentMaterial.ts
@@ -307,15 +309,105 @@ Student → 我的課程
 多選 / 全選課程
 確認後循序開通
 查看教師 / 學生 / 課程統計
+前往學生登入權限
 ```
 
 待開通課程以前端依 `course_id` 將待審核學生明細分組。
 
-多門課程開通採循序 Request，避免同一學生同時被多個來源課程建立帳號時產生競態。
+多門課程開通採循序 Request，避免同一學生同時出現在多個來源課程時發生重複處理或競態。
+
+管理員「使用者管理」頁與「學生登入權限」頁都提供：
+
+```text
+← 返回資料總覽
+```
+
+避免只能透過 Navbar 回管理員首頁。
 
 ---
 
-## 9. 教師－課程管理
+## 9. 管理員－學生登入權限
+
+學生登入權限目前已拆成獨立頁面：
+
+```text
+/admin/studentLogin
+```
+
+管理員 Navbar 會顯示：
+
+```text
+首頁
+使用者管理
+學生登入權限
+```
+
+頁面使用單一 `q-toggle` 控制學生登入：
+
+```text
+ON  → 開放學生登入
+OFF → 關閉學生登入
+```
+
+相關 Frontend：
+
+```text
+src/pages/admin/studentLogin.vue
+src/components/admin/user-management/StudentLoginControlCard.vue
+src/api/admin-student-login.api.ts
+src/composables/useStudentLoginSetting.ts
+```
+
+目前使用 Backend：
+
+```text
+GET /student-login
+PUT /student-login
+```
+
+讀取狀態：
+
+```json
+{
+  "student_login_enabled": true
+}
+```
+
+切換狀態：
+
+```json
+{
+  "enabled": true
+}
+```
+
+或：
+
+```json
+{
+  "enabled": false
+}
+```
+
+目前行為：
+
+```text
+開放
+→ 學生可正常登入
+
+關閉
+→ 新的學生登入會被拒絕
+→ Backend 會讓目前已登入學生的 Token 失效
+→ 教師與管理員不受影響
+```
+
+若 API 更新失敗，Frontend 會把 `q-toggle` 恢復成原本狀態，避免畫面與 Backend 實際狀態不同步。
+
+> 目前 Backend 只支援「手動開放 / 關閉」布林開關，尚未提供 `start_at / end_at` 之類的登入時段欄位，因此 Frontend 目前不實作自動排程開關。
+
+---
+
+## 10. 教師－課程管理
 
 教師可：
 
@@ -362,7 +454,7 @@ src/pages/teacher/course/[courseId].vue
 
 ---
 
-## 10. 教師－班級學生管理
+## 11. 教師－班級學生管理
 
 課程內可：
 
@@ -404,7 +496,7 @@ approved
 
 ---
 
-## 11. 教師－教材管理
+## 12. 教師－教材管理
 
 教材階層：
 
@@ -438,7 +530,7 @@ published → 學生可見
 
 ---
 
-## 12. 教材 Excel 匯入
+## 13. 教材 Excel 匯入
 
 目前匯入流程已改為「先 Preview，再正式 Import」。
 
@@ -478,7 +570,7 @@ POST /teacher/courses/{courseId}/materials/import
 
 ---
 
-## 13. RichTextEditor / RichContentViewer
+## 14. RichTextEditor / RichContentViewer
 
 教材內容使用 TipTap 編輯，可處理：
 
@@ -516,7 +608,7 @@ object-fit: contain;
 
 ---
 
-## 14. MaterialTreeViewer
+## 15. MaterialTreeViewer
 
 教師與學生共用：
 
@@ -545,7 +637,7 @@ Chapter、Unit、Knowledge Card 皆採收合式檢視，避免一次展開大量
 
 ---
 
-## 15. MaterialGraphViewer
+## 16. MaterialGraphViewer
 
 教材 Graph 使用 `vis-network`。
 
@@ -580,7 +672,7 @@ Knowledge Card 詳細內容
 
 ---
 
-## 16. 教師－題庫管理
+## 17. 教師－題庫管理
 
 教師可在課程內：
 
@@ -621,7 +713,7 @@ Bloom 認知分類
 
 ---
 
-## 17. B11 與小試身手出題規則
+## 18. B11 與小試身手出題規則
 
 目前 Frontend 在教師出題表單中加入 B11 單一知識卡限制。
 
@@ -655,7 +747,7 @@ choice / true_false
 
 ---
 
-## 18. 教師－作答紀錄與覆核
+## 19. 教師－作答紀錄與覆核
 
 教師課程工作區已提供「作答紀錄」。
 
@@ -677,7 +769,7 @@ Coding 題由教師選擇學生實際達到的 Bloom 完成批改；其他題型
 
 ---
 
-## 19. 學生－我的課程與教材
+## 20. 學生－我的課程與教材
 
 學生登入後首頁直接顯示「我的課程」。
 
@@ -693,7 +785,7 @@ Coding 題由教師選擇學生實際達到的 Bloom 完成批改；其他題型
 
 ---
 
-## 20. 學生－學習進度
+## 21. 學生－學習進度
 
 學生課程頁已串接：
 
@@ -726,7 +818,7 @@ not_started
 
 ---
 
-## 21. 學生－小試身手
+## 22. 學生－小試身手
 
 頁面：
 
@@ -777,7 +869,7 @@ choice / true_false
 
 ---
 
-## 22. 小試身手－知識卡提示 Dialog
+## 23. 小試身手－知識卡提示 Dialog
 
 小試身手題目右上角有燈泡按鈕：
 
@@ -798,7 +890,7 @@ choice / true_false
 
 ---
 
-## 23. 學生－正式題目練習範圍
+## 24. 學生－正式題目練習範圍
 
 正式題目練習分成：
 
@@ -821,7 +913,7 @@ choice / true_false
 
 ---
 
-## 24. 學生－題目練習篩選
+## 25. 學生－題目練習篩選
 
 正式題目列表篩選可使用：
 
@@ -881,7 +973,7 @@ choice / true_false
 
 ---
 
-## 25. 學生－正式題目鎖定
+## 26. 學生－正式題目鎖定
 
 若正式題目關聯的知識卡尚未全部完成：
 
@@ -901,7 +993,7 @@ Frontend 會：
 
 ---
 
-## 26. 學生－正式題目每題只能回答一次
+## 27. 學生－正式題目每題只能回答一次
 
 正式題目練習依目前 Backend 規則：
 
@@ -921,7 +1013,7 @@ Frontend 不只依「本次 submit state」鎖定，也會讀單題 / 列表回�
 
 ---
 
-## 27. 正式題目－完整知識卡提示 Dialog
+## 28. 正式題目－完整知識卡提示 Dialog
 
 正式題目不再把整張知識卡直接攤在作答頁。
 
@@ -946,7 +1038,7 @@ Dialog 顯示：
 
 ---
 
-## 28. 正式題目作答結果與 Review
+## 29. 正式題目作答結果與 Review
 
 正式題目送出後，Frontend 可依 Backend 回傳顯示：
 
@@ -968,13 +1060,25 @@ quiz     → 小試身手，目前可重答，不直接回 review
 
 ---
 
-## 29. 教師－數據統計
+## 30. 教師－數據統計
 
 單一課程工作區已加入：
 
 ```text
 數據統計
 ```
+
+統計頁目前統一採 **教師端藍色系**，包含：
+
+```text
+主要按鈕
+Tabs / Toggle
+摘要卡重點色
+Progress Bar
+Heatmap 色階
+```
+
+避免沿用學生端 Teal / Green 配色。
 
 相關 API：
 
@@ -993,7 +1097,7 @@ GET /teacher/courses/{courseId}/stats/student-solo
 
 ---
 
-## 30. 教師－教材 Bloom 統計
+## 31. 教師－教材 Bloom 統計
 
 教材統計可切換：
 
@@ -1017,7 +1121,7 @@ Draft / Published 狀態
 
 ---
 
-## 31. 教師－教材 SOLO 統計
+## 32. 教師－教材 SOLO 統計
 
 SOLO 統計欄位：
 
@@ -1040,7 +1144,7 @@ S5
 
 ---
 
-## 32. 教師－學生作答 SOLO 統計
+## 33. 教師－學生作答 SOLO 統計
 
 學生作答統計提供：
 
@@ -1070,7 +1174,7 @@ GET /teacher/courses/{courseId}/stats/student-solo?student_id={id}
 
 ---
 
-## 33. CodeMirror 共用元件
+## 34. CodeMirror 共用元件
 
 目前兩個共用元件：
 
@@ -1096,7 +1200,7 @@ Coding 題 reference_answer
 
 ---
 
-## 34. 已串接主要 API
+## 35. 已串接主要 API
 
 ### Authentication
 
@@ -1109,6 +1213,31 @@ POST /auth/student/forgot-password
 POST /auth/teacher/forgot-password
 POST /auth/reset-password
 ```
+
+### Admin Student Login
+
+```text
+GET /student-login
+PUT /student-login
+```
+
+`GET` 回傳：
+
+```json
+{
+  "student_login_enabled": true
+}
+```
+
+`PUT`：
+
+```json
+{
+  "enabled": false
+}
+```
+
+關閉後學生登入會被 Backend 拒絕，既有學生 Token 也會失效；教師與管理員不受影響。
 
 ### Teacher Course
 
@@ -1210,7 +1339,7 @@ GET  /student/question-records/{recordId}
 
 ---
 
-## 35. CSS / SCSS 架構
+## 36. CSS / SCSS 架構
 
 主要樣式：
 
@@ -1243,7 +1372,7 @@ Student → Teal / Green
 
 ---
 
-## 36. RWD
+## 37. RWD
 
 主要頁面與元件針對：
 
@@ -1276,7 +1405,7 @@ CodeMirror
 
 ---
 
-## 37. 已完成功能摘要
+## 38. 已完成功能摘要
 
 | 功能                                                          | 狀態 |
 | ------------------------------------------------------------- | ---: |
@@ -1288,6 +1417,9 @@ CodeMirror
 | Teacher / Student Profile                                     |   ✅ |
 | Admin Overview / Teacher Approval                             |   ✅ |
 | Admin Pending Course Multi-select                             |   ✅ |
+| Admin Student Login Standalone Page                           |   ✅ |
+| Admin Student Login q-toggle                                  |   ✅ |
+| Student Login GET / PUT API Integration                       |   ✅ |
 | Teacher Course CRUD                                           |   ✅ |
 | Copy Existing Course Materials / Questions                    |   ✅ |
 | Teacher Student Roster                                        |   ✅ |
@@ -1306,6 +1438,8 @@ CodeMirror
 | B11 Frontend Single-card Restriction                          |   ✅ |
 | Formal Practice Scope Cards                                   |   ✅ |
 | Hierarchical Question Filters                                 |   ✅ |
+| Question Advanced Search Collapsible Panel                     |   ✅ |
+| Answer Status Kept Outside Advanced Search                     |   ✅ |
 | Unit / Card Filter Visible but Disabled Until Parent Selected |   ✅ |
 | Formal Question One Attempt Only                              |   ✅ |
 | Formal Question Locked by Knowledge Card Completion           |   ✅ |
@@ -1316,10 +1450,11 @@ CodeMirror
 | Teacher Material SOLO Stats                                   |   ✅ |
 | Teacher Class SOLO Stats                                      |   ✅ |
 | Teacher Individual Student SOLO Stats                         |   ✅ |
+| Teacher Stats Blue Theme                                       |   ✅ |
 
 ---
 
-## 38. 核心流程
+## 39. 核心流程
 
 ### 教材學習
 
@@ -1390,7 +1525,7 @@ Knowledge Card Completed
 
 ---
 
-## 39. 開發原則
+## 40. 開發原則
 
 ```text
 API 集中於 src/api
@@ -1414,17 +1549,18 @@ Backend Response 與 View Model 分離
 
 ---
 
-## 40. 目前需注意事項
+## 41. 目前需注意事項
 
 1. **小試身手仍依目前 Backend 行為**：答錯可重答，Quiz Submit 不直接提供正確答案 Review。
 2. **正式題目與小試身手不可混用狀態邏輯**：`practice` 與 `quiz` 是不同流程。
 3. **B11 單一知識卡目前是 Frontend 強制 UX 規則**，Backend 小試身手真正判定仍同時要求 Choice / True False。
 4. **學生名冊部分舊 UI 文案可能仍有「帳密寄給老師」的歷史描述**，若 Backend 已改為直接通知學生，前端提示文字仍需同步清理。
 5. 教師統計資料直接使用 Backend Stats API，不應由 Frontend 抓全部題目 / 作答後自行重算。
+6. **學生登入權限目前只有手動開關**：Frontend 不自行用 Timer 模擬排程；若要指定日期時間自動開放 / 關閉，需 Backend 增加時段欄位並由伺服器時間判斷。
 
 ---
 
-## 41. 目前版本重點
+## 42. 目前版本重點
 
 截至 2026-10-20，近期主要完成：
 

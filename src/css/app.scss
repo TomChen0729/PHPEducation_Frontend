@@ -20,6 +20,7 @@
 @use './components/admin/user-management';
 @use './components/admin/user-stats-cards';
 @use './components/admin/admin-dashboard';
+@use './components/admin/student-login-control';
 
 // teacher page css
 @use './components/teacher/course-management';
@@ -42,3 +43,5 @@
 @use './components/student/knowledge-card-hint-dialog';
 @use './components/student/student-question-answer';
 @use './components/student/student-knowledge-card-quiz';
+
+@use './components/admin/student-login-setting-page';

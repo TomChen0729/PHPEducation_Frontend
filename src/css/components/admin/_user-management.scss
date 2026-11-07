@@ -1,6 +1,11 @@
 .user-management-page {
   padding: 24px;
 
+  &__back {
+    margin: -6px 0 12px -8px;
+    font-weight: 600;
+  }
+
   /*
    * =========================
    * Header

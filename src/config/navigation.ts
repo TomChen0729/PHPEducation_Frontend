@@ -19,6 +19,11 @@ export const navigationByRole: Record<UserRole, NavigationItem[]> = {
       icon: 'manage_accounts',
       to: '/admin/userManagement',
     },
+    {
+      label: '學生登入權限',
+      icon: 'login',
+      to: '/admin/studentLogin',
+    },
     // {
     //   label: '課程管理',
     //   icon: 'school',

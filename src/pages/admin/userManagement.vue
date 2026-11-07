@@ -1,5 +1,15 @@
 <template>
   <q-page class="user-management-page">
+    <q-btn
+      flat
+      no-caps
+      color="deep-purple"
+      icon="arrow_back"
+      label="返回資料總覽"
+      to="/admin"
+      class="user-management-page__back"
+    />
+
     <!-- =========================
          Header
     ========================== -->

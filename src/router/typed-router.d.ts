@@ -51,11 +51,19 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       Record<never, never>,
       | '/admin/'
+      | '/admin/studentLogin'
       | '/admin/userManagement'
     >,
     '/admin/': RouteRecordInfo<
       '/admin/',
       '/admin',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/admin/studentLogin': RouteRecordInfo<
+      '/admin/studentLogin',
+      '/admin/studentLogin',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -221,6 +229,7 @@ declare module 'vue-router/auto-routes' {
       routes:
         | '/admin'
         | '/admin/'
+        | '/admin/studentLogin'
         | '/admin/userManagement'
       views:
         | 'default'
@@ -230,6 +239,14 @@ declare module 'vue-router/auto-routes' {
     'src/pages/admin/index.vue': {
       routes:
         | '/admin/'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/admin/studentLogin.vue': {
+      routes:
+        | '/admin/studentLogin'
       views:
         | never
       pathParamNames:
