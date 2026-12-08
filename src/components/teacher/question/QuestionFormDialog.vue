@@ -389,6 +389,22 @@
                 lazy-rules
               />
 
+              <q-select
+                v-model.number="form.interpret_solo"
+                outlined
+                label="SOLO 編碼 *"
+                hint="全對時記錄這個層級，預設 S4，可再自行調整。"
+                :options="soloOptions"
+                option-value="value"
+                option-label="label"
+                emit-value
+                map-options
+                :loading="solosLoading"
+                :disable="submitting || solos.length === 0"
+                :rules="[requiredSelectRule]"
+                lazy-rules
+              />
+
               <q-input
                 v-model="form.interpret_answer_description"
                 outlined
@@ -410,7 +426,7 @@
                 <div class="question-form-dialog__section-title">錯誤行與標準修正</div>
 
                 <div class="question-form-dialog__section-description">
-                  題目內容請放完整的錯誤程式碼；這裡只填「錯誤行號、修正後程式碼、錯誤原因」。同一行可以再加上其他也算對的修正字串。
+                  題目內容請放完整的錯誤程式碼；這裡只填「錯誤行號、修正後程式碼、SOLO、錯誤原因」。同一行可以再加上其他也算對的修正字串。全對時整題取各錯誤行最高的 SOLO。
                 </div>
               </div>
 
@@ -453,6 +469,22 @@
                     label="修正後程式碼 *"
                     :disable="submitting"
                     :rules="[requiredTextRule]"
+                    lazy-rules
+                  />
+
+                  <q-select
+                    v-model.number="item.solo"
+                    outlined
+                    label="SOLO 編碼 *"
+                    hint="預設 S4，可再自行調整。"
+                    :options="soloOptions"
+                    option-value="value"
+                    option-label="label"
+                    emit-value
+                    map-options
+                    :loading="solosLoading"
+                    :disable="submitting || solos.length === 0"
+                    :rules="[requiredSelectRule]"
                     lazy-rules
                   />
 
@@ -529,7 +561,7 @@
                 <div class="question-form-dialog__section-title">程式實作設定</div>
 
                 <div class="question-form-dialog__section-description">
-                  設定學生可看到的初始程式碼，以及只提供教師查看的希望的答案與參考答案。
+                  設定學生可看到的初始程式碼、題目標註 SOLO，以及只提供教師查看的希望的答案與參考答案。
                 </div>
               </div>
             </div>
@@ -539,8 +571,25 @@
                 <q-icon name="code" color="blue" />
               </template>
 
-              初始程式碼會提供給學生；希望的答案與參考答案只供教師覆核使用。
+              初始程式碼會提供給學生；希望的答案與參考答案只供教師覆核使用。學生實際 SOLO 仍由老師覆核或 AI 批改給定。
             </q-banner>
+
+            <q-select
+              v-model.number="form.solo"
+              outlined
+              class="q-mb-md"
+              label="SOLO 編碼 *"
+              hint="題目標註層級，預設 S4；統計與覆核門檻會用到。"
+              :options="soloOptions"
+              option-value="value"
+              option-label="label"
+              emit-value
+              map-options
+              :loading="solosLoading"
+              :disable="submitting || solos.length === 0"
+              :rules="[requiredSelectRule]"
+              lazy-rules
+            />
 
             <div class="question-form-dialog__coding-fields">
               <div class="question-form-dialog__coding-editor">
@@ -863,6 +912,7 @@ type QuestionFormState = Omit<
   | 'starter_code'
   | 'expected_output'
   | 'reference_answer'
+  | 'solo'
 > & {
   bloom_id: string | null;
 
@@ -878,6 +928,8 @@ type QuestionFormState = Omit<
 
   reference_answer: string;
 
+  solo: number;
+
   interpret_prompt: string;
 
   interpret_code: string;
@@ -885,6 +937,8 @@ type QuestionFormState = Omit<
   interpret_answer: string;
 
   interpret_answer_description: string;
+
+  interpret_solo: number;
 
 };
 
@@ -1024,8 +1078,15 @@ const questionTypeOptions: {
  */
 const WRONG_SOLO = 1;
 
+/** 解讀／除錯／實作全對預設 S4 */
+const RELATIONAL_SOLO = 4;
+
 function defaultCorrectSolo(bloomId: string | null): number {
   return (bloomId ?? '').toUpperCase() === 'B11' ? 2 : 3;
+}
+
+function defaultSubAnswerSolo(type: TeacherQuestionType, bloomId: string | null): number {
+  return type === 'fill' ? defaultCorrectSolo(bloomId) : RELATIONAL_SOLO;
 }
 
 /*
@@ -1100,7 +1161,7 @@ function createSubAnswers(
       accepted_answers: [],
 
       description: '',
-      solo: defaultCorrectSolo(bloomId),
+      solo: defaultSubAnswerSolo(type, bloomId),
     },
   ];
 }
@@ -1135,6 +1196,8 @@ function createEmptyForm(): QuestionFormState {
 
     reference_answer: '',
 
+    solo: RELATIONAL_SOLO,
+
     interpret_prompt: '',
 
     interpret_code: '',
@@ -1142,6 +1205,8 @@ function createEmptyForm(): QuestionFormState {
     interpret_answer: '',
 
     interpret_answer_description: '',
+
+    interpret_solo: RELATIONAL_SOLO,
 
   };
 }
@@ -1432,8 +1497,10 @@ function fillForm(question: TeacherQuestion) {
 
     description: item.description ?? '',
 
-    solo: item.solo ?? defaultCorrectSolo(question.bloom_id),
+    solo: item.solo ?? defaultSubAnswerSolo(question.type, question.bloom_id),
   }));
+
+  form.solo = question.solo ?? RELATIONAL_SOLO;
 
   if (form.type === 'interpret') {
     const firstAnswer = form.sub_answers[0];
@@ -1442,11 +1509,15 @@ function fillForm(question: TeacherQuestion) {
 
     form.interpret_answer_description = firstAnswer?.description ?? '';
 
+    form.interpret_solo = firstAnswer?.solo ?? RELATIONAL_SOLO;
+
     form.sub_answers = createSubAnswers('interpret', question.bloom_id);
   } else {
     form.interpret_answer = '';
 
     form.interpret_answer_description = '';
+
+    form.interpret_solo = RELATIONAL_SOLO;
   }
 
   /*
@@ -1598,12 +1669,16 @@ function handleTypeChange(type: TeacherQuestionType) {
 
       form.interpret_answer_description = '';
 
+      form.interpret_solo = RELATIONAL_SOLO;
+
       break;
 
     case 'coding':
       form.options = [];
 
       form.sub_answers = [];
+
+      form.solo = RELATIONAL_SOLO;
 
       break;
   }
@@ -1652,7 +1727,7 @@ function addSubAnswer() {
     accepted_answers: [],
 
     description: '',
-    solo: defaultCorrectSolo(form.bloom_id),
+    solo: defaultSubAnswerSolo(form.type, form.bloom_id),
   });
 }
 
@@ -1877,6 +1952,8 @@ function buildRequest(): TeacherQuestionRequest {
         answer: form.interpret_answer.trim(),
 
         description: form.interpret_answer_description.trim() || null,
+
+        solo: form.interpret_solo ?? RELATIONAL_SOLO,
       },
     ];
   }
@@ -1896,6 +1973,8 @@ function buildRequest(): TeacherQuestionRequest {
       accepted_answers: acceptedAnswerPayload(item.accepted_answers),
 
       description: item.description.trim() || null,
+
+      solo: item.solo ?? RELATIONAL_SOLO,
     }));
   }
 
@@ -1905,6 +1984,8 @@ function buildRequest(): TeacherQuestionRequest {
     payload.expected_output = nullableText(form.expected_output);
 
     payload.reference_answer = nullableText(form.reference_answer);
+
+    payload.solo = form.solo ?? RELATIONAL_SOLO;
   }
 
   return payload;

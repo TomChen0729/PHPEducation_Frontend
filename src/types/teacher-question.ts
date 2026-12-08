@@ -161,6 +161,9 @@ export interface TeacherQuestion {
 
   reference_answer: string | null;
 
+  /** 實作題標註的 SOLO；其他題型為 null */
+  solo: number | null;
+
   knowledge_card_ids: number[];
 
   knowledge_cards: TeacherQuestionKnowledgeCard[];
@@ -200,6 +203,9 @@ export interface TeacherQuestionRequest {
   expected_output?: string | null;
 
   reference_answer?: string | null;
+
+  /** 實作題標註的 SOLO（1–5） */
+  solo?: number | null;
 
   options?: TeacherQuestionOptionInput[];
 
