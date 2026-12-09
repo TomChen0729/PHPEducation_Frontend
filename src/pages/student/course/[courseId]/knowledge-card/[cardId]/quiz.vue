@@ -7,7 +7,7 @@
         <div>
           <div class="student-knowledge-card-quiz-page__title">小試身手</div>
           <div class="student-knowledge-card-quiz-page__subtitle">
-            每題至少作答一次即可完成知識卡；答錯仍可重新練習。
+            每題只能作答一次；送出後會顯示正確答案與說明。
           </div>
         </div>
       </div>
@@ -74,7 +74,10 @@
           :value="questionCount > 0 ? answeredCount / questionCount : 0"
         />
 
-        <q-card-section v-if="quiz.questions.length > 0" class="student-knowledge-card-quiz-page__step-section">
+        <q-card-section
+          v-if="quiz.questions.length > 0"
+          class="student-knowledge-card-quiz-page__step-section"
+        >
           <div class="student-knowledge-card-quiz-page__steps">
             <button
               v-for="(question, index) in quiz.questions"
@@ -86,35 +89,52 @@
             >
               {{ index + 1 }}
               <q-tooltip>
-                {{ question.correct ? '已答對' : question.answered ? '已作答，可重答' : '未作答' }}
+                {{
+                  question.correct
+                    ? '已答對'
+                    : question.answered
+                      ? '已作答，不可重答'
+                      : '未作答'
+                }}
               </q-tooltip>
             </button>
           </div>
 
           <div class="student-knowledge-card-quiz-page__step-legend">
-            <span><i class="student-knowledge-card-quiz-page__legend-dot student-knowledge-card-quiz-page__legend-dot--current" />目前題目</span>
-            <span><i class="student-knowledge-card-quiz-page__legend-dot student-knowledge-card-quiz-page__legend-dot--answered" />已作答</span>
-            <span><i class="student-knowledge-card-quiz-page__legend-dot student-knowledge-card-quiz-page__legend-dot--correct" />已答對</span>
+            <span
+              ><i
+                class="student-knowledge-card-quiz-page__legend-dot student-knowledge-card-quiz-page__legend-dot--current"
+              />目前題目</span
+            >
+            <span
+              ><i
+                class="student-knowledge-card-quiz-page__legend-dot student-knowledge-card-quiz-page__legend-dot--answered"
+              />已作答</span
+            >
+            <span
+              ><i
+                class="student-knowledge-card-quiz-page__legend-dot student-knowledge-card-quiz-page__legend-dot--correct"
+              />已答對</span
+            >
           </div>
         </q-card-section>
 
         <q-separator />
 
-        <q-card-section v-if="activeQuestion" class="student-knowledge-card-quiz-page__question-stage">
+        <q-card-section
+          v-if="activeQuestion"
+          class="student-knowledge-card-quiz-page__question-stage"
+        >
           <div class="student-knowledge-card-quiz-page__question-header">
             <div>
               <div class="student-knowledge-card-quiz-page__question-meta">
                 <q-badge color="teal-7" outline :label="questionTypeLabel(activeQuestion.type)" />
                 <q-badge color="blue-grey-7" outline label="B11" />
-                <q-badge
-                  v-if="activeQuestion.correct"
-                  color="positive"
-                  label="已答對"
-                />
+                <q-badge v-if="activeQuestion.correct" color="positive" label="已答對" />
                 <q-badge
                   v-else-if="activeQuestion.answered"
-                  color="orange-8"
-                  label="已作答・可重答"
+                  color="blue-grey-7"
+                  label="已作答・不可重答"
                 />
                 <q-badge v-else color="grey-6" label="未作答" />
               </div>
@@ -153,48 +173,117 @@
           </div>
 
           <q-banner
-            v-if="resultFor(activeQuestion.id)"
+            v-if="activeQuestion.answered"
             rounded
             class="student-knowledge-card-quiz-page__result"
             :class="{
               'student-knowledge-card-quiz-page__result--correct':
-                resultFor(activeQuestion.id)?.system_status === 'correct',
+                activeQuestionResultStatus === 'correct',
               'student-knowledge-card-quiz-page__result--wrong':
-                resultFor(activeQuestion.id)?.system_status === 'wrong',
+                activeQuestionResultStatus === 'wrong',
             }"
           >
             <template #avatar>
               <q-icon
-                :name="
-                  resultFor(activeQuestion.id)?.system_status === 'correct'
-                    ? 'check_circle'
-                    : 'refresh'
-                "
+                :name="activeQuestionResultStatus === 'correct' ? 'check_circle' : 'cancel'"
               />
             </template>
 
             {{
-              resultFor(activeQuestion.id)?.system_status === 'correct'
-                ? '回答正確！可以前往下一題。'
-                : '已完成這次作答。答錯可以重新選擇後再試一次。'
+              activeQuestionResultStatus === 'correct'
+                ? '回答正確！下方為正確答案與說明。'
+                : '回答錯誤。下方為正確答案與說明；此題不能再重答。'
             }}
           </q-banner>
 
+          <section
+            v-if="activeQuestion.answered && activeReview"
+            class="student-knowledge-card-quiz-page__review-panel"
+          >
+            <div class="student-knowledge-card-quiz-page__review-panel-header">
+              <div class="student-knowledge-card-quiz-page__review-panel-title">
+                <q-icon name="fact_check" color="teal-8" />
+                正確答案與說明
+              </div>
+              <div class="student-knowledge-card-quiz-page__review-panel-caption">
+                小試身手每題只能作答一次
+              </div>
+            </div>
+
+            <div
+              v-if="reviewedOptions.length > 0"
+              class="student-knowledge-card-quiz-page__reviewed-options"
+            >
+              <div
+                v-for="option in reviewedOptions"
+                :key="option.id"
+                class="student-knowledge-card-quiz-page__reviewed-option"
+                :class="{
+                  'student-knowledge-card-quiz-page__reviewed-option--mine': option.isMine,
+                  'student-knowledge-card-quiz-page__reviewed-option--correct': option.isCorrect,
+                  'student-knowledge-card-quiz-page__reviewed-option--wrong':
+                    option.isMine && !option.isCorrect,
+                }"
+              >
+                <div class="student-knowledge-card-quiz-page__reviewed-option-main">
+                  <div class="student-knowledge-card-quiz-page__reviewed-option-title">
+                    {{ option.title }}
+                  </div>
+                  <div
+                    v-if="option.description"
+                    class="student-knowledge-card-quiz-page__reviewed-option-description"
+                  >
+                    {{ option.description }}
+                  </div>
+                </div>
+                <div class="student-knowledge-card-quiz-page__reviewed-option-badges">
+                  <q-badge v-if="option.isMine" color="blue-grey-7" label="我的答案" />
+                  <q-badge v-if="option.isCorrect" color="positive" label="正確選項" />
+                  <q-badge
+                    v-if="option.isMine && !option.isCorrect"
+                    color="negative"
+                    label="答錯"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div
+              v-else
+              class="student-knowledge-card-quiz-page__review-item"
+            >
+              <div><strong>我的答案：</strong>{{ activeReview.my_answer || '—' }}</div>
+              <div><strong>正確答案：</strong>{{ activeReview.correct_answer || '—' }}</div>
+            </div>
+
+            <div
+              v-if="activeReview.explanation && !hasOptionDescriptions"
+              class="student-knowledge-card-quiz-page__review-item"
+            >
+              <strong>答案說明：</strong>{{ activeReview.explanation }}
+            </div>
+
+            <div
+              v-if="activeQuestion.description"
+              class="student-knowledge-card-quiz-page__review-item"
+            >
+              <strong>解題說明：</strong>{{ activeQuestion.description }}
+            </div>
+          </section>
+
           <ChoiceAnswer
-            v-if="activeQuestion.type === 'choice'"
+            v-if="!activeQuestion.answered && activeQuestion.type === 'choice'"
             :key="`choice-${activeQuestion.id}`"
             :options="activeQuestion.options ?? []"
             :loading="submittingQuestionId === activeQuestion.id"
-            :disabled="activeQuestion.correct"
             @submit="submitOption(activeQuestion.id, $event)"
           />
 
           <TrueFalseAnswer
-            v-else-if="activeQuestion.type === 'true_false'"
+            v-else-if="!activeQuestion.answered && activeQuestion.type === 'true_false'"
             :key="`tf-${activeQuestion.id}`"
             :options="activeQuestion.options ?? []"
             :loading="submittingQuestionId === activeQuestion.id"
-            :disabled="activeQuestion.correct"
             @submit="submitOption(activeQuestion.id, $event)"
           />
 
@@ -250,7 +339,7 @@
         </template>
         <div class="text-weight-bold">這張知識卡已完成學習</div>
         <div class="text-caption">
-          完成條件是每題都至少作答過一次，不需要全部答對；你仍可以重答尚未答對的題目。
+          完成條件是每題都作答過一次；每題只能回答一次，可回看正確答案與說明。
         </div>
       </q-banner>
 
@@ -272,7 +361,9 @@ import KnowledgeCardHintDialog from '../../../../../../components/student/questi
 import { useStudentKnowledgeCardQuiz } from '../../../../../../composables/useStudentKnowledgeCardQuiz.js';
 
 import type {
+  QuestionSystemStatus,
   StudentKnowledgeCardQuizQuestion,
+  StudentQuestionReview,
   StudentQuestionType,
 } from '../../../../../../types/student-question.js';
 
@@ -312,6 +403,76 @@ const {
 } = useStudentKnowledgeCardQuiz();
 
 const activeQuestion = computed(() => quiz.value?.questions[activeIndex.value] ?? null);
+
+const activeReview = computed<StudentQuestionReview | null>(() => {
+  const question = activeQuestion.value;
+
+  if (!question) {
+    return null;
+  }
+
+  return resultFor(question.id)?.review ?? question.review ?? null;
+});
+
+const activeQuestionResultStatus = computed<QuestionSystemStatus | null>(() => {
+  const question = activeQuestion.value;
+
+  if (!question) {
+    return null;
+  }
+
+  return resultFor(question.id)?.system_status ?? question.last_status;
+});
+
+const reviewedOptions = computed(() => {
+  const question = activeQuestion.value;
+  const review = activeReview.value;
+
+  if (
+    !question ||
+    !review ||
+    (question.type !== 'choice' && question.type !== 'true_false')
+  ) {
+    return [];
+  }
+
+  const normalize = (value: string | null | undefined) => String(value ?? '').trim();
+  const myAnswer = normalize(review.my_answer);
+  const correctAnswer = normalize(review.correct_answer);
+  const selectedOptionId = question.selected_option_id ?? null;
+
+  const sourceOptions =
+    review.options && review.options.length > 0
+      ? review.options
+      : (question.options ?? []).map((option) => ({
+          id: option.id,
+          title: option.title,
+          description: null as string | null,
+          is_answer: normalize(option.title) === correctAnswer,
+        }));
+
+  if (sourceOptions.length === 0) {
+    return [];
+  }
+
+  return sourceOptions.map((option) => {
+    const title = normalize(option.title);
+    const isMine =
+      (selectedOptionId !== null && option.id === selectedOptionId) || title === myAnswer;
+
+    return {
+      id: option.id,
+      title: option.title,
+      description: option.description?.trim() || null,
+      isMine,
+      isCorrect: option.is_answer || title === correctAnswer,
+    };
+  });
+});
+
+const hasOptionDescriptions = computed(() =>
+  reviewedOptions.value.some((option) => Boolean(option.description)),
+);
 
 const quizKnowledgeCards = computed(() => {
   if (!quiz.value) {

@@ -216,27 +216,111 @@
                   {{ subAnswerResultUnit }}
                 </div>
               </div>
-
-              <q-badge
-                v-if="displaySolo !== null"
-                color="teal-7"
-                class="student-question-answer-page__solo-badge"
-                :label="`SOLO S${displaySolo}`"
-              />
-            </div>
-
-            <div class="student-question-answer-page__result-actions">
-              <q-btn
-                v-if="displayReview"
-                outline
-                color="teal-8"
-                icon="fact_check"
-                label="正確答案"
-                no-caps
-                @click="reviewDialogOpen = true"
-              />
             </div>
           </q-banner>
+
+          <section
+            v-if="isAnswered && displayReview"
+            class="student-question-answer-page__review-panel"
+          >
+            <div class="student-question-answer-page__review-panel-header">
+              <div class="student-question-answer-page__review-panel-title">
+                <q-icon name="fact_check" color="teal-8" />
+                正確答案與說明
+              </div>
+              <div class="student-question-answer-page__review-panel-caption">
+                以下為本次正式作答的對照結果
+              </div>
+            </div>
+
+            <div
+              v-if="reviewedOptions.length > 0"
+              class="student-question-answer-page__reviewed-options"
+            >
+              <div
+                v-for="option in reviewedOptions"
+                :key="option.id"
+                class="student-question-answer-page__reviewed-option"
+                :class="{
+                  'student-question-answer-page__reviewed-option--mine': option.isMine,
+                  'student-question-answer-page__reviewed-option--correct': option.isCorrect,
+                  'student-question-answer-page__reviewed-option--wrong':
+                    option.isMine && !option.isCorrect,
+                }"
+              >
+                <div class="student-question-answer-page__reviewed-option-main">
+                  <div class="student-question-answer-page__reviewed-option-title">
+                    {{ option.title }}
+                  </div>
+                  <div
+                    v-if="option.description"
+                    class="student-question-answer-page__reviewed-option-description"
+                  >
+                    {{ option.description }}
+                  </div>
+                </div>
+                <div class="student-question-answer-page__reviewed-option-badges">
+                  <q-badge v-if="option.isMine" color="blue-grey-7" label="我的答案" />
+                  <q-badge v-if="option.isCorrect" color="positive" label="正確選項" />
+                  <q-badge
+                    v-if="option.isMine && !option.isCorrect"
+                    color="negative"
+                    label="答錯"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <template v-if="displayReview.subs.length > 0">
+              <div
+                v-for="item in displayReview.subs"
+                :key="item.sub_id"
+                class="student-question-answer-page__review-item"
+              >
+                <div class="student-question-answer-page__review-item-title">
+                  第 {{ item.sub_id }} 題
+                  <q-badge
+                    :color="item.is_right ? 'positive' : 'negative'"
+                    :label="item.is_right ? '正確' : '錯誤'"
+                  />
+                </div>
+                <div><strong>我的答案：</strong>{{ item.my_answer || '（未作答）' }}</div>
+                <div><strong>正確答案：</strong>{{ item.correct_answer || '—' }}</div>
+                <div v-if="item.description"><strong>說明：</strong>{{ item.description }}</div>
+              </div>
+            </template>
+
+            <template v-else-if="reviewedOptions.length === 0">
+              <div class="student-question-answer-page__review-item">
+                <div><strong>我的答案：</strong></div>
+                <pre class="student-question-answer-page__review-code">{{
+                  displayReview.my_answer || '—'
+                }}</pre>
+              </div>
+
+              <div class="student-question-answer-page__review-item">
+                <div><strong>正確答案：</strong></div>
+                <pre
+                  v-if="displayReview.correct_answer"
+                  class="student-question-answer-page__review-code"
+                  >{{ displayReview.correct_answer }}</pre>
+                <div v-else class="text-orange-9">
+                  {{
+                    selectedQuestion?.type === 'coding'
+                      ? '實作題需等老師批改完成後才會提供參考答案。'
+                      : '目前沒有標準答案資料。'
+                  }}
+                </div>
+              </div>
+            </template>
+
+            <div
+              v-if="displayReview.explanation && !hasOptionDescriptions"
+              class="student-question-answer-page__review-item"
+            >
+              <strong>答案說明：</strong>{{ displayReview.explanation }}
+            </div>
+          </section>
 
           <template v-if="!isAnswered && !selectedQuestion.locked">
             <ChoiceAnswer
@@ -313,72 +397,6 @@
       v-model="knowledgeCardDialogOpen"
       :cards="selectedQuestion?.knowledge_cards ?? []"
     />
-
-    <q-dialog v-model="reviewDialogOpen">
-      <q-card class="student-question-answer-page__review-dialog">
-        <q-card-section class="student-question-answer-page__review-dialog-header">
-          <div>
-            <div class="text-h6 text-weight-bold">正確答案與說明</div>
-            <div class="text-caption text-grey-7">檢視本次正式作答的答案內容</div>
-          </div>
-          <q-btn flat round dense icon="close" @click="reviewDialogOpen = false" />
-        </q-card-section>
-
-        <q-separator />
-
-        <q-card-section
-          v-if="displayReview"
-          class="student-question-answer-page__review-dialog-content"
-        >
-          <template v-if="displayReview.subs.length > 0">
-            <div
-              v-for="item in displayReview.subs"
-              :key="item.sub_id"
-              class="student-question-answer-page__review-item"
-            >
-              <div class="student-question-answer-page__review-item-title">
-                第 {{ item.sub_id }} 題
-                <q-badge
-                  :color="item.is_right ? 'positive' : 'negative'"
-                  :label="item.is_right ? '正確' : '錯誤'"
-                />
-              </div>
-              <div><strong>我的答案：</strong>{{ item.my_answer || '（未作答）' }}</div>
-              <div><strong>正確答案：</strong>{{ item.correct_answer || '—' }}</div>
-              <div v-if="item.description"><strong>說明：</strong>{{ item.description }}</div>
-            </div>
-          </template>
-
-          <template v-else>
-            <div class="student-question-answer-page__review-item">
-              <div><strong>我的答案：</strong></div>
-              <pre class="student-question-answer-page__review-code">{{
-                displayReview.my_answer || '—'
-              }}</pre>
-            </div>
-
-            <div class="student-question-answer-page__review-item">
-              <div><strong>正確答案：</strong></div>
-              <pre
-                v-if="displayReview.correct_answer"
-                class="student-question-answer-page__review-code"
-                >{{ displayReview.correct_answer }}</pre>
-              <div v-else class="text-orange-9">
-                {{
-                  selectedQuestion?.type === 'coding'
-                    ? '實作題需等老師批改完成後才會提供參考答案。'
-                    : '目前沒有標準答案資料。'
-                }}
-              </div>
-            </div>
-
-            <div v-if="displayReview.explanation" class="student-question-answer-page__review-item">
-              <strong>答案說明：</strong>{{ displayReview.explanation }}
-            </div>
-          </template>
-        </q-card-section>
-      </q-card>
-    </q-dialog>
   </div>
 </template>
 
@@ -411,7 +429,6 @@ definePage({
 
 const route = useRoute();
 const router = useRouter();
-const reviewDialogOpen = ref(false);
 const knowledgeCardDialogOpen = ref(false);
 
 const questionId = computed(() => {
@@ -448,13 +465,60 @@ const displayStatus = computed<QuestionSystemStatus | null>(() => {
   return submitResult.value?.system_status ?? selectedQuestion.value?.practice?.status ?? null;
 });
 
-const displaySolo = computed<number | null>(() => {
-  return submitResult.value?.record.solo ?? selectedRecord.value?.solo ?? null;
-});
-
 const displayReview = computed<StudentQuestionReview | null>(() => {
   return submitResult.value?.review ?? selectedQuestion.value?.practice?.review ?? null;
 });
+
+/*
+ * 選擇／是非題：把選項標成「我的答案／正確選項／答錯」，直接顯示在畫面上。
+ */
+const reviewedOptions = computed(() => {
+  const question = selectedQuestion.value;
+  const review = displayReview.value;
+
+  if (
+    !question ||
+    !review ||
+    review.subs.length > 0 ||
+    (question.type !== 'choice' && question.type !== 'true_false')
+  ) {
+    return [];
+  }
+
+  const normalize = (value: string | null | undefined) => String(value ?? '').trim();
+  const myAnswer = normalize(review.my_answer);
+  const correctAnswer = normalize(review.correct_answer);
+
+  const sourceOptions =
+    review.options && review.options.length > 0
+      ? review.options
+      : (question.options ?? []).map((option) => ({
+          id: option.id,
+          title: option.title,
+          description: null as string | null,
+          is_answer: normalize(option.title) === correctAnswer,
+        }));
+
+  if (sourceOptions.length === 0) {
+    return [];
+  }
+
+  return sourceOptions.map((option) => {
+    const title = normalize(option.title);
+
+    return {
+      id: option.id,
+      title: option.title,
+      description: option.description?.trim() || null,
+      isMine: title === myAnswer,
+      isCorrect: option.is_answer || title === correctAnswer,
+    };
+  });
+});
+
+const hasOptionDescriptions = computed(() =>
+  reviewedOptions.value.some((option) => Boolean(option.description)),
+);
 
 const lockedCardNames = computed(() => {
   const cards = selectedQuestion.value?.locked_cards ?? [];
@@ -529,7 +593,6 @@ const nextQuestion = computed(() => {
 watch(
   [questionId, courseId],
   async ([id, currentCourseId]) => {
-    reviewDialogOpen.value = false;
     knowledgeCardDialogOpen.value = false;
 
     if (!Number.isInteger(id) || id <= 0) {

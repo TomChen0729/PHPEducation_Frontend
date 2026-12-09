@@ -73,14 +73,19 @@ export function useStudentKnowledgeCardQuiz() {
           ...quiz.value,
           completed: response.data.completed,
           completed_at: response.data.completed_at,
-          questions: quiz.value.questions.map((question) =>
-            question.id === questionId
-              ? {
-                  ...question,
-                  ...response.data.question_status,
-                }
-              : question,
-          ),
+          questions: quiz.value.questions.map((question) => {
+            if (question.id !== questionId) {
+              return question;
+            }
+
+            const nextReview = response.data.review ?? question.review;
+
+            return {
+              ...question,
+              ...response.data.question_status,
+              ...(nextReview ? { review: nextReview } : {}),
+            };
+          }),
         };
       }
 

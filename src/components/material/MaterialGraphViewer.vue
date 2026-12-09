@@ -190,7 +190,7 @@
               unelevated
               color="teal"
               icon="bolt"
-              :label="selectedMeta.card?.completed ? '再次練習' : '小試身手'"
+              label="小試身手"
               no-caps
               @click="quizSelectedCard"
             />

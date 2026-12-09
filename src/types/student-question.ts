@@ -36,11 +36,20 @@ export interface StudentQuestionReviewSub {
   description: string | null;
 }
 
+export interface StudentQuestionReviewOption {
+  id: number;
+  title: string;
+  description: string | null;
+  is_answer: boolean;
+}
+
 export interface StudentQuestionReview {
   my_answer: string | null;
   correct_answer: string | null;
   subs: StudentQuestionReviewSub[];
   explanation: string | null;
+  /** 選擇／是非題作答後才有：含各選項說明 */
+  options?: StudentQuestionReviewOption[];
 }
 
 export interface StudentQuestionPractice {
@@ -212,6 +221,8 @@ export interface StudentKnowledgeCardQuizQuestion extends StudentQuestion {
   answered: boolean;
   correct: boolean;
   last_status: QuestionSystemStatus | null;
+  selected_option_id?: number | null;
+  review?: StudentQuestionReview;
 }
 
 export interface StudentKnowledgeCardQuizResponse {
@@ -228,6 +239,7 @@ export interface StudentKnowledgeCardQuizQuestionStatus {
   answered: boolean;
   correct: boolean;
   last_status: QuestionSystemStatus | null;
+  selected_option_id?: number | null;
 }
 
 export interface StudentKnowledgeCardQuizSubmitResponse extends StudentQuestionSubmitResponse {

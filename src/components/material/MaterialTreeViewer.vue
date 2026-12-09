@@ -302,7 +302,7 @@
                           no-caps
                           color="teal"
                           icon="bolt"
-                          :label="card.completed ? '再次練習' : '小試身手'"
+                          label="小試身手"
                           :disable="actionsDisabled"
                           @click.stop="emit('quiz-card', chapter, unit, card)"
                         />
