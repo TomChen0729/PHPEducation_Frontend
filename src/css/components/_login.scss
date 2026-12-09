@@ -57,6 +57,20 @@
     border: 1px solid #ffd591;
   }
 
+  &__account-row {
+    display: flex;
+    align-items: flex-start;
+
+    gap: 10px;
+  }
+
+  &__send-otp {
+    flex-shrink: 0;
+
+    height: 56px;
+    margin-top: 0;
+  }
+
   &__actions {
     display: flex;
     justify-content: flex-end;
@@ -74,6 +88,15 @@
   }
 
   .reset-password-card {
+    &__account-row {
+      flex-direction: column;
+    }
+
+    &__send-otp {
+      width: 100%;
+      height: auto;
+    }
+
     &__actions {
       flex-direction: column-reverse;
 

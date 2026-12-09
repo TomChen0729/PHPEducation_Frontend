@@ -202,27 +202,27 @@ password
 
 ---
 
-## 5. 忘記密碼與重設密碼連結
+## 5. 忘記密碼與重設驗證碼（OTP）
 
 登入頁支援學生與教師忘記密碼。
 
-目前流程不是「寄新密碼」，而是：
+目前流程不是「寄新密碼」、也不是「點信件連結」，而是整合在同一頁：
 
 ```text
-忘記密碼
+登入頁「忘記密碼？」
 ↓
-輸入學生學號 / 信箱，或教師帳號
+進入 /reset-password（忘記／重設密碼）
 ↓
-Backend 寄送重設密碼連結
+選擇身分、輸入帳號 →「寄送驗證碼」
 ↓
-前端提醒連結 15 分鐘內有效、只能使用一次
+Backend 寄送 6 碼驗證碼到綁定信箱（信內不附前端網址，避免學校信箱擋 vercel 連結）
 ↓
-使用者點信件連結進入 /reset-password
-↓
-設定新密碼
+同一頁輸入驗證碼與新密碼 →「設定新密碼」
 ↓
 回登入頁重新登入
 ```
+
+若信箱已有驗證碼，可在同一頁直接填寫，不必再分開入口。
 
 相關 API：
 
@@ -232,22 +232,38 @@ POST /auth/teacher/forgot-password
 POST /auth/reset-password
 ```
 
-重設網址格式：
+重設請求 body：
+
+```json
+{
+  "type": "student",
+  "account": "1411131000",
+  "otp": "123456",
+  "new_password": "新密碼",
+  "new_password_confirmation": "新密碼"
+}
+```
+
+教師重設時 `type` 為 `teacher`，`account` 為教師登入帳號。
+
+可選查詢參數（僅方便預填，非必要）：
 
 ```text
-/reset-password?type=student&token=...
-/reset-password?type=teacher&token=...
+/reset-password?type=student&account=1411131000
+/reset-password?type=teacher&account=teacher@school.edu.tw
 ```
 
 `reset-password.vue` 已處理：
 
 ```text
-連結參數缺失
+身分切換（學生／教師）
+帳號輸入 + 同頁「寄送驗證碼」
+6 碼驗證碼輸入與格式檢查
 15 分鐘有效提醒
 只能使用一次提醒
 新密碼至少 6 碼
 兩次密碼一致
-Backend 欄位錯誤
+Backend 欄位錯誤（account / otp / new_password）
 重設成功頁面
 回登入頁
 ```
@@ -1412,8 +1428,8 @@ CodeMirror
 | Login / Logout / Session Restore                              |   ✅ |
 | Role-based Router Guard                                       |   ✅ |
 | Token 401 自動清除與回登入頁                                  |   ✅ |
-| Forgot Password Reset Link                                    |   ✅ |
-| `/reset-password` 15 分鐘提示與重設頁                         |   ✅ |
+| Forgot Password OTP（信箱驗證碼）                             |   ✅ |
+| `/reset-password` 帳號＋OTP＋新密碼重設頁                     |   ✅ |
 | Teacher / Student Profile                                     |   ✅ |
 | Admin Overview / Teacher Approval                             |   ✅ |
 | Admin Pending Course Multi-select                             |   ✅ |
@@ -1565,7 +1581,7 @@ Backend Response 與 View Model 分離
 截至 2026-10-20，近期主要完成：
 
 ```text
-忘記密碼改為 Email Reset Link + /reset-password
+忘記密碼改為 Email OTP 驗證碼 + /reset-password（帳號／OTP／新密碼）
 教材匯入三模式 + Preview
 教材圖片固定顯示尺寸
 Tree 知識卡收合

@@ -26,34 +26,12 @@
             </q-card-section>
           </template>
 
-          <template v-else-if="!hasValidLinkParams">
-            <q-card-section class="text-center">
-              <q-icon name="link_off" color="negative" size="64px" />
-
-              <div class="text-h5 text-weight-bold q-mt-md">重設連結無效</div>
-
-              <div class="text-body2 text-grey-7 q-mt-sm">
-                此連結缺少必要資訊，請回登入頁重新申請忘記密碼。
-              </div>
-            </q-card-section>
-
-            <q-card-section>
-              <q-btn
-                unelevated
-                color="blue-grey-7"
-                class="full-width"
-                label="回登入頁"
-                @click="goToLogin"
-              />
-            </q-card-section>
-          </template>
-
           <template v-else>
             <q-card-section class="text-center">
-              <div class="text-h4 text-weight-bold">重設密碼</div>
+              <div class="text-h4 text-weight-bold">忘記／重設密碼</div>
 
               <div class="text-body2 text-grey-7 q-mt-xs">
-                {{ resetType === 'student' ? '學生帳號' : '教師帳號' }}
+                先寄送驗證碼到信箱，再於下方輸入驗證碼與新密碼
               </div>
             </q-card-section>
 
@@ -63,15 +41,99 @@
                   <q-icon name="schedule" color="orange-9" />
                 </template>
 
-                <div class="text-weight-medium">重設連結自寄出起 15 分鐘內有效</div>
+                <div class="text-weight-medium">驗證碼自寄出起 15 分鐘內有效</div>
                 <div class="text-body2 q-mt-xs">
-                  此連結只能使用一次。若連結已超過 15 分鐘、已使用過，或您再次申請過忘記密碼，請回登入頁重新申請。
+                  驗證碼只能使用一次。若已超過 15 分鐘、已使用過，或再次申請，請重新寄送驗證碼。
                 </div>
               </q-banner>
             </q-card-section>
 
             <q-card-section>
               <q-form ref="formRef" class="q-gutter-y-md" @submit="handleResetPassword">
+                <div>
+                  <div class="text-subtitle2 text-weight-medium q-mb-sm">身分</div>
+
+                  <q-btn-toggle
+                    v-model="resetType"
+                    spread
+                    no-caps
+                    unelevated
+                    toggle-color="blue-grey-7"
+                    color="grey-2"
+                    text-color="blue-grey-8"
+                    :options="resetTypeOptions"
+                    :disable="busy"
+                    @update:model-value="handleRoleChange"
+                  />
+                </div>
+
+                <div class="reset-password-card__account-row">
+                  <q-input
+                    v-model="account"
+                    class="col"
+                    outlined
+                    :label="resetType === 'student' ? '學生學號或綁定信箱' : '教師帳號'"
+                    lazy-rules="ondemand"
+                    :disable="busy"
+                    :error="!!resetPasswordFieldErrors.account || !!forgotPasswordErrorMessage"
+                    :error-message="
+                      resetPasswordFieldErrors.account || forgotPasswordErrorMessage
+                    "
+                    :rules="[
+                      (value) =>
+                        !!String(value ?? '').trim() ||
+                        (resetType === 'student' ? '請輸入學號或綁定信箱' : '請輸入教師帳號'),
+                    ]"
+                    @update:model-value="clearAccountErrors"
+                  >
+                    <template #prepend>
+                      <q-icon :name="resetType === 'student' ? 'school' : 'person'" />
+                    </template>
+                  </q-input>
+
+                  <q-btn
+                    unelevated
+                    no-caps
+                    color="blue-grey-7"
+                    icon="mail"
+                    label="寄送驗證碼"
+                    class="reset-password-card__send-otp"
+                    :loading="forgotPasswordLoading"
+                    :disable="busy"
+                    @click="handleSendOtp"
+                  />
+                </div>
+
+                <div class="text-caption text-grey-7">
+                  <template v-if="resetType === 'student'">
+                    可輸入學號（例如：1411131000，不需要加 s）或帳號綁定的信箱。
+                  </template>
+                  <template v-else>請輸入教師登入時使用的帳號。</template>
+                  若信箱已有驗證碼，可直接填寫下方欄位。
+                </div>
+
+                <q-input
+                  v-model="otp"
+                  outlined
+                  label="信箱驗證碼（6 碼）"
+                  inputmode="numeric"
+                  maxlength="6"
+                  autocomplete="one-time-code"
+                  lazy-rules="ondemand"
+                  :disable="busy"
+                  :error="!!resetPasswordFieldErrors.otp"
+                  :error-message="resetPasswordFieldErrors.otp"
+                  :rules="[
+                    (value) => !!String(value ?? '').trim() || '請輸入驗證碼',
+                    (value) => /^\d{6}$/.test(String(value ?? '').trim()) || '驗證碼須為 6 位數字',
+                  ]"
+                  @update:model-value="onOtpInput"
+                >
+                  <template #prepend>
+                    <q-icon name="pin" />
+                  </template>
+                </q-input>
+
                 <q-input
                   v-model="newPassword"
                   outlined
@@ -79,7 +141,7 @@
                   :type="showNewPassword ? 'text' : 'password'"
                   autocomplete="new-password"
                   lazy-rules="ondemand"
-                  :disable="resetPasswordLoading"
+                  :disable="busy"
                   :error="!!resetPasswordFieldErrors.new_password"
                   :error-message="resetPasswordFieldErrors.new_password"
                   :rules="[
@@ -108,7 +170,7 @@
                   :type="showConfirmation ? 'text' : 'password'"
                   autocomplete="new-password"
                   lazy-rules="ondemand"
-                  :disable="resetPasswordLoading"
+                  :disable="busy"
                   :error="!!resetPasswordFieldErrors.new_password_confirmation"
                   :error-message="resetPasswordFieldErrors.new_password_confirmation"
                   :rules="[
@@ -147,7 +209,7 @@
                     flat
                     no-caps
                     label="回登入頁"
-                    :disable="resetPasswordLoading"
+                    :disable="busy"
                     @click="goToLogin"
                   />
 
@@ -159,6 +221,7 @@
                     icon="lock_reset"
                     label="設定新密碼"
                     :loading="resetPasswordLoading"
+                    :disable="forgotPasswordLoading"
                   />
                 </div>
               </q-form>
@@ -171,7 +234,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { useAuth } from '../composables/useAuth';
@@ -184,6 +247,16 @@ const router = useRouter();
 
 const formRef = ref<QForm | null>(null);
 
+const initialType =
+  route.query.type === 'teacher' || route.query.type === 'student'
+    ? route.query.type
+    : 'student';
+
+const initialAccount = typeof route.query.account === 'string' ? route.query.account : '';
+
+const resetType = ref<ForgotPasswordRole>(initialType);
+const account = ref(initialAccount);
+const otp = ref('');
 const newPassword = ref('');
 const newPasswordConfirmation = ref('');
 
@@ -191,23 +264,16 @@ const showNewPassword = ref(false);
 const showConfirmation = ref(false);
 const resetCompleted = ref(false);
 
-const resetType = computed<ForgotPasswordRole | null>(() => {
-  const type = route.query.type;
-
-  return type === 'student' || type === 'teacher' ? type : null;
-});
-
-const resetToken = computed(() => {
-  const token = route.query.token;
-
-  return typeof token === 'string' ? token.trim() : '';
-});
-
-const hasValidLinkParams = computed(() => {
-  return resetType.value !== null && resetToken.value.length > 0;
-});
+const resetTypeOptions: Array<{ label: string; value: ForgotPasswordRole }> = [
+  { label: '學生', value: 'student' },
+  { label: '教師', value: 'teacher' },
+];
 
 const {
+  forgotPassword,
+  forgotPasswordLoading,
+  forgotPasswordErrorMessage,
+  clearForgotPasswordError,
   resetPassword,
   resetPasswordLoading,
   resetPasswordErrorMessage,
@@ -215,11 +281,41 @@ const {
   clearResetPasswordError,
 } = useAuth();
 
-async function handleResetPassword() {
-  if (!resetType.value || !resetToken.value) {
+const busy = computed(() => forgotPasswordLoading.value || resetPasswordLoading.value);
+
+function clearAccountErrors() {
+  clearForgotPasswordError();
+  clearResetPasswordError('account');
+}
+
+async function handleRoleChange() {
+  clearAccountErrors();
+  await nextTick();
+  formRef.value?.resetValidation();
+}
+
+function onOtpInput(value: string | number | null) {
+  otp.value = String(value ?? '')
+    .replace(/\D/g, '')
+    .slice(0, 6);
+  clearResetPasswordError('otp');
+}
+
+async function handleSendOtp() {
+  clearForgotPasswordError();
+  clearResetPasswordError();
+
+  const trimmed = account.value.trim();
+
+  if (!trimmed) {
+    await formRef.value?.validate();
     return;
   }
 
+  await forgotPassword(resetType.value, trimmed);
+}
+
+async function handleResetPassword() {
   const valid = await formRef.value?.validate();
 
   if (valid === false) {
@@ -228,19 +324,22 @@ async function handleResetPassword() {
 
   const success = await resetPassword({
     type: resetType.value,
-    token: resetToken.value,
+    account: account.value.trim(),
+    otp: otp.value.trim(),
     new_password: newPassword.value,
     new_password_confirmation: newPasswordConfirmation.value,
   });
 
   if (success) {
     resetCompleted.value = true;
+    otp.value = '';
     newPassword.value = '';
     newPasswordConfirmation.value = '';
   }
 }
 
 async function goToLogin() {
+  clearForgotPasswordError();
   clearResetPasswordError();
 
   await router.replace('/login');

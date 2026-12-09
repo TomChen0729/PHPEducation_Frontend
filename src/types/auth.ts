@@ -49,7 +49,8 @@ export interface ForgotPasswordResponse {
 
 export interface ResetPasswordRequest {
   type: ForgotPasswordRole;
-  token: string;
+  account: string;
+  otp: string;
   new_password: string;
   new_password_confirmation: string;
 }

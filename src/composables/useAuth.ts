@@ -30,7 +30,8 @@ export function useAuth() {
   const resetPasswordLoading = ref(false);
   const resetPasswordErrorMessage = ref('');
   const resetPasswordFieldErrors = ref<{
-    token?: string | undefined;
+    account?: string | undefined;
+    otp?: string | undefined;
     new_password?: string | undefined;
     new_password_confirmation?: string | undefined;
   }>({});
@@ -94,7 +95,7 @@ export function useAuth() {
 
       Notify.create({
         type: 'positive',
-        message: `${response.data.message || '重設密碼連結已寄出'}。連結自寄出起 15 分鐘內有效，請盡快至信箱操作。`,
+        message: `${response.data.message || '重設驗證碼已寄出'}。驗證碼自寄出起 15 分鐘內有效，請至信箱查看後於重設頁輸入。`,
         position: 'top',
         timeout: 5000,
       });
@@ -109,9 +110,9 @@ export function useAuth() {
         const fieldMessage = errors?.[fieldName]?.[0];
 
         forgotPasswordErrorMessage.value =
-          fieldMessage || error.response?.data?.message || '無法寄送重設連結，請確認帳號後再試一次';
+          fieldMessage || error.response?.data?.message || '無法寄送驗證碼，請確認帳號後再試一次';
       } else {
-        forgotPasswordErrorMessage.value = '無法寄送重設連結，請稍後再試';
+        forgotPasswordErrorMessage.value = '無法寄送驗證碼，請稍後再試';
       }
 
       return false;
@@ -142,18 +143,20 @@ export function useAuth() {
         const errors = responseData?.errors ?? {};
 
         resetPasswordFieldErrors.value = {
-          token: errors.token?.[0],
+          account: errors.account?.[0],
+          otp: errors.otp?.[0],
           new_password: errors.new_password?.[0],
           new_password_confirmation: errors.new_password_confirmation?.[0],
         };
 
         resetPasswordErrorMessage.value =
-          errors.token?.[0] ||
+          errors.otp?.[0] ||
+          errors.account?.[0] ||
           errors.new_password?.[0] ||
           errors.new_password_confirmation?.[0] ||
           errors.type?.[0] ||
           responseData?.message ||
-          '無法重設密碼，請確認連結與輸入內容後再試一次';
+          '無法重設密碼，請確認驗證碼與輸入內容後再試一次';
       } else {
         resetPasswordErrorMessage.value = '無法重設密碼，請稍後再試';
       }
@@ -165,7 +168,7 @@ export function useAuth() {
   }
 
   function clearResetPasswordError(
-    field?: 'token' | 'new_password' | 'new_password_confirmation',
+    field?: 'account' | 'otp' | 'new_password' | 'new_password_confirmation',
   ) {
     resetPasswordErrorMessage.value = '';
 
