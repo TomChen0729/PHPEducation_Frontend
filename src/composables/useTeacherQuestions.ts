@@ -46,6 +46,14 @@ export function useTeacherQuestions() {
 
   const typeFilter = ref<TeacherQuestionTypeFilter>('all');
 
+  const bloomFilter = ref<string>('all');
+
+  const chapterFilter = ref<string | null>(null);
+
+  const unitFilter = ref<string | null>(null);
+
+  const knowledgeCardIdFilter = ref<number | null>(null);
+
   /*
    * ==========================================================
    * Loading
@@ -72,22 +80,114 @@ export function useTeacherQuestions() {
    * ==========================================================
    */
 
+  const bloomFilterOptions = computed(() => {
+    const options = blooms.value.map((bloom) => ({
+      label: `${bloom.id}｜${bloom.title}`,
+      value: bloom.id,
+    }));
+
+    return [{ label: '全部 Bloom', value: 'all' as const }, ...options];
+  });
+
+  const chapterFilterOptions = computed(() => {
+    const names = [
+      ...new Set(
+        knowledgeCards.value
+          .map((card) => card.chapter_name?.trim() || null)
+          .filter((name): name is string => Boolean(name)),
+      ),
+    ].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+
+    return names.map((name) => ({
+      label: name,
+      value: name,
+    }));
+  });
+
+  const unitFilterOptions = computed(() => {
+    const cards = chapterFilter.value
+      ? knowledgeCards.value.filter((card) => card.chapter_name === chapterFilter.value)
+      : [];
+
+    const names = [
+      ...new Set(
+        cards
+          .map((card) => card.unit_name?.trim() || null)
+          .filter((name): name is string => Boolean(name)),
+      ),
+    ].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+
+    return names.map((name) => ({
+      label: name,
+      value: name,
+    }));
+  });
+
+  const knowledgeCardFilterOptions = computed(() => {
+    let cards = knowledgeCards.value;
+
+    if (chapterFilter.value) {
+      cards = cards.filter((card) => card.chapter_name === chapterFilter.value);
+    }
+
+    if (unitFilter.value) {
+      cards = cards.filter((card) => card.unit_name === unitFilter.value);
+    }
+
+    return [...cards]
+      .sort((a, b) => a.title.localeCompare(b.title, 'zh-Hant'))
+      .map((card) => ({
+        label: card.title,
+        value: card.id,
+      }));
+  });
+
   const filteredQuestions = computed(() => {
     const keyword = searchKeyword.value.trim().toLowerCase();
 
     return questions.value.filter((question) => {
-      /*
-       * Question Type
-       */
-      const typeMatched = typeFilter.value === 'all' || question.type === typeFilter.value;
-
-      if (!typeMatched) {
+      if (typeFilter.value !== 'all' && question.type !== typeFilter.value) {
         return false;
       }
 
-      /*
-       * Search
-       */
+      if (bloomFilter.value !== 'all' && question.bloom_id !== bloomFilter.value) {
+        return false;
+      }
+
+      if (knowledgeCardIdFilter.value !== null) {
+        const hasCard = question.knowledge_cards.some(
+          (card) => card.id === knowledgeCardIdFilter.value,
+        );
+
+        if (!hasCard) {
+          return false;
+        }
+      } else if (chapterFilter.value || unitFilter.value) {
+        const matchedCardIds = new Set(
+          knowledgeCards.value
+            .filter((card) => {
+              if (chapterFilter.value && card.chapter_name !== chapterFilter.value) {
+                return false;
+              }
+
+              if (unitFilter.value && card.unit_name !== unitFilter.value) {
+                return false;
+              }
+
+              return true;
+            })
+            .map((card) => card.id),
+        );
+
+        const hasMatchedCard = question.knowledge_cards.some((card) =>
+          matchedCardIds.has(card.id),
+        );
+
+        if (!hasMatchedCard) {
+          return false;
+        }
+      }
+
       if (!keyword) {
         return true;
       }
@@ -96,11 +196,8 @@ export function useTeacherQuestions() {
 
       const searchableText = [
         question.title,
-
         question.question_content,
-
         question.bloom_id ?? '',
-
         cardText,
       ]
         .join(' ')
@@ -289,6 +386,25 @@ export function useTeacherQuestions() {
     typeFilter.value = value;
   }
 
+  function setBloomFilter(value: string) {
+    bloomFilter.value = value;
+  }
+
+  function setChapterFilter(value: string | null) {
+    chapterFilter.value = value;
+    unitFilter.value = null;
+    knowledgeCardIdFilter.value = null;
+  }
+
+  function setUnitFilter(value: string | null) {
+    unitFilter.value = value;
+    knowledgeCardIdFilter.value = null;
+  }
+
+  function setKnowledgeCardIdFilter(value: number | null) {
+    knowledgeCardIdFilter.value = value;
+  }
+
   /*
    * ==========================================================
    * Clear
@@ -305,6 +421,14 @@ export function useTeacherQuestions() {
     searchKeyword.value = '';
 
     typeFilter.value = 'all';
+
+    bloomFilter.value = 'all';
+
+    chapterFilter.value = null;
+
+    unitFilter.value = null;
+
+    knowledgeCardIdFilter.value = null;
 
     errorMessage.value = '';
   }
@@ -329,6 +453,22 @@ export function useTeacherQuestions() {
     searchKeyword,
 
     typeFilter,
+
+    bloomFilter,
+
+    chapterFilter,
+
+    unitFilter,
+
+    knowledgeCardIdFilter,
+
+    bloomFilterOptions,
+
+    chapterFilterOptions,
+
+    unitFilterOptions,
+
+    knowledgeCardFilterOptions,
 
     /*
      * Status
@@ -357,6 +497,14 @@ export function useTeacherQuestions() {
     setSearchKeyword,
 
     setTypeFilter,
+
+    setBloomFilter,
+
+    setChapterFilter,
+
+    setUnitFilter,
+
+    setKnowledgeCardIdFilter,
 
     clearErrorMessage,
 

@@ -22,38 +22,103 @@
          Toolbar
     ========================== -->
     <div class="course-question-panel__toolbar">
-      <q-input
-        :model-value="searchKeyword"
-        outlined
-        dense
-        clearable
-        debounce="200"
-        placeholder="搜尋題目、內容、Bloom 或知識卡"
-        class="course-question-panel__search"
-        @update:model-value="handleSearchUpdate"
-      >
-        <template #prepend>
-          <q-icon name="search" />
-        </template>
-      </q-input>
+      <div class="course-question-panel__toolbar-row">
+        <q-input
+          :model-value="searchKeyword"
+          outlined
+          dense
+          clearable
+          debounce="200"
+          placeholder="搜尋題目、內容、Bloom 或知識卡"
+          class="course-question-panel__search"
+          @update:model-value="handleSearchUpdate"
+        >
+          <template #prepend>
+            <q-icon name="search" />
+          </template>
+        </q-input>
 
-      <q-select
-        :model-value="typeFilter"
-        :options="typeOptions"
-        outlined
-        dense
-        emit-value
-        map-options
-        behavior="menu"
-        label="題型"
-        class="course-question-panel__type-filter"
-        @update:model-value="handleTypeFilterChange"
-      />
+        <div class="course-question-panel__count">
+          共
+          {{ filteredQuestions.length }}
+          題
+        </div>
+      </div>
 
-      <div class="course-question-panel__count">
-        共
-        {{ filteredQuestions.length }}
-        題
+      <div class="course-question-panel__toolbar-row course-question-panel__toolbar-row--filters">
+        <q-select
+          :model-value="typeFilter"
+          :options="typeOptions"
+          outlined
+          dense
+          emit-value
+          map-options
+          behavior="menu"
+          label="題型"
+          class="course-question-panel__filter"
+          @update:model-value="handleTypeFilterChange"
+        />
+
+        <q-select
+          :model-value="bloomFilter"
+          :options="bloomFilterOptions"
+          outlined
+          dense
+          emit-value
+          map-options
+          behavior="menu"
+          label="Bloom"
+          class="course-question-panel__filter"
+          @update:model-value="handleBloomFilterChange"
+        />
+
+        <q-select
+          :model-value="chapterFilter"
+          :options="chapterFilterOptions"
+          outlined
+          dense
+          clearable
+          emit-value
+          map-options
+          behavior="menu"
+          label="章節"
+          class="course-question-panel__filter"
+          @update:model-value="handleChapterFilterChange"
+        />
+
+        <q-select
+          :model-value="unitFilter"
+          :options="unitFilterOptions"
+          outlined
+          dense
+          clearable
+          emit-value
+          map-options
+          behavior="menu"
+          label="單元"
+          class="course-question-panel__filter"
+          :disable="!chapterFilter"
+          @update:model-value="handleUnitFilterChange"
+        >
+          <q-tooltip v-if="!chapterFilter">請先選擇章節</q-tooltip>
+        </q-select>
+
+        <q-select
+          :model-value="knowledgeCardIdFilter"
+          :options="filteredKnowledgeCardOptions"
+          outlined
+          dense
+          clearable
+          emit-value
+          map-options
+          use-input
+          input-debounce="0"
+          behavior="menu"
+          label="知識卡"
+          class="course-question-panel__filter course-question-panel__filter--wide"
+          @filter="filterKnowledgeCardSelectOptions"
+          @update:model-value="handleKnowledgeCardFilterChange"
+        />
       </div>
     </div>
 
@@ -235,6 +300,22 @@ const {
 
   typeFilter,
 
+  bloomFilter,
+
+  chapterFilter,
+
+  unitFilter,
+
+  knowledgeCardIdFilter,
+
+  bloomFilterOptions,
+
+  chapterFilterOptions,
+
+  unitFilterOptions,
+
+  knowledgeCardFilterOptions,
+
   loading,
 
   saving,
@@ -255,10 +336,28 @@ const {
 
   setTypeFilter,
 
+  setBloomFilter,
+
+  setChapterFilter,
+
+  setUnitFilter,
+
+  setKnowledgeCardIdFilter,
+
   clearErrorMessage,
 
   clearQuestions,
 } = useTeacherQuestions();
+
+const filteredKnowledgeCardOptions = ref<{ label: string; value: number }[]>([]);
+
+watch(
+  knowledgeCardFilterOptions,
+  (options) => {
+    filteredKnowledgeCardOptions.value = options;
+  },
+  { immediate: true },
+);
 
 /*
  * =========================
@@ -557,6 +656,36 @@ function handleTypeFilterChange(value: TeacherQuestionTypeFilter | null) {
   }
 
   setTypeFilter(value);
+}
+
+function handleBloomFilterChange(value: string | null) {
+  setBloomFilter(value ?? 'all');
+}
+
+function handleChapterFilterChange(value: string | null) {
+  setChapterFilter(value);
+}
+
+function handleUnitFilterChange(value: string | null) {
+  setUnitFilter(value);
+}
+
+function handleKnowledgeCardFilterChange(value: number | null) {
+  setKnowledgeCardIdFilter(value);
+}
+
+function filterKnowledgeCardSelectOptions(
+  value: string,
+  update: (callback: () => void) => void,
+) {
+  update(() => {
+    const needle = value.trim().toLowerCase();
+    const base = knowledgeCardFilterOptions.value;
+
+    filteredKnowledgeCardOptions.value = needle
+      ? base.filter((option) => option.label.toLowerCase().includes(needle))
+      : base;
+  });
 }
 
 /*
