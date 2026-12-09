@@ -115,6 +115,16 @@
     line-height: 1.6;
   }
 
+  &__knowledge-filters {
+    display: grid;
+
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    gap: 12px;
+
+    margin-bottom: 14px;
+  }
+
   /*
    * =========================
    * Grid
@@ -443,6 +453,10 @@
       flex-direction: column;
 
       align-items: stretch;
+    }
+
+    &__knowledge-filters {
+      grid-template-columns: 1fr;
     }
 
     &__example-setting {

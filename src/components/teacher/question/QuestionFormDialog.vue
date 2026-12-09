@@ -712,6 +712,7 @@
                       ? 'B11 題目限定只能關聯一張知識卡。'
                       : '一道題目可以關聯一張或多張知識卡。'
                   }}
+                  可先用章節／單元縮小範圍，再開下拉輸入關鍵字搜尋。
                 </div>
               </div>
             </div>
@@ -738,16 +739,58 @@
               </div>
             </q-banner>
 
+            <div class="question-form-dialog__knowledge-filters">
+              <q-select
+                v-model="knowledgeCardChapterFilter"
+                outlined
+                dense
+                clearable
+                emit-value
+                map-options
+                label="篩選章節"
+                :options="knowledgeCardChapterOptions"
+                :loading="knowledgeCardsLoading"
+                :disable="submitting || knowledgeCardsLoading"
+                @update:model-value="handleKnowledgeCardChapterFilterChange"
+              >
+                <template #prepend>
+                  <q-icon name="menu_book" size="18px" />
+                </template>
+              </q-select>
+
+              <q-select
+                v-model="knowledgeCardUnitFilter"
+                outlined
+                dense
+                clearable
+                emit-value
+                map-options
+                label="篩選單元"
+                :options="knowledgeCardUnitOptions"
+                :loading="knowledgeCardsLoading"
+                :disable="submitting || knowledgeCardsLoading || !knowledgeCardChapterFilter"
+                :hint="knowledgeCardChapterFilter ? undefined : '請先選擇章節'"
+              >
+                <template #prepend>
+                  <q-icon name="view_list" size="18px" />
+                </template>
+              </q-select>
+            </div>
+
             <q-select
               v-model="form.knowledge_card_ids"
               outlined
               multiple
               use-chips
+              use-input
+              use-filter
+              input-debounce="0"
               emit-value
               map-options
               behavior="menu"
               label="關聯知識卡 *"
-              :options="knowledgeCardSelectOptions"
+              hint="可輸入標題或章節／單元關鍵字搜尋"
+              :options="knowledgeCardMenuOptions"
               option-value="id"
               option-label="label"
               :loading="knowledgeCardsLoading"
@@ -755,6 +798,7 @@
               :max-values="isB11 ? 1 : undefined"
               :rules="[requiredKnowledgeCardsRule]"
               lazy-rules
+              @filter="filterKnowledgeCardOptions"
             >
               <template #option="scope">
                 <q-item v-bind="scope.itemProps">
@@ -1032,6 +1076,12 @@ const localError = ref('');
 
 const b11SelectionAdjusted = ref(false);
 
+const knowledgeCardChapterFilter = ref<string | null>(null);
+
+const knowledgeCardUnitFilter = ref<string | null>(null);
+
+const knowledgeCardMenuOptions = ref<KnowledgeCardSelectOption[]>([]);
+
 /*
  * ============================================================
  * Static Options
@@ -1271,7 +1321,7 @@ const bloomSelectOptions = computed<BloomSelectOption[]>(() => {
 /*
  * Knowledge Card QSelect
  */
-const knowledgeCardSelectOptions = computed<KnowledgeCardSelectOption[]>(() => {
+const allKnowledgeCardSelectOptions = computed<KnowledgeCardSelectOption[]>(() => {
   return props.knowledgeCards.map((card) => {
     const path = [card.chapter_name, card.unit_name].filter(Boolean).join(' / ');
 
@@ -1284,6 +1334,105 @@ const knowledgeCardSelectOptions = computed<KnowledgeCardSelectOption[]>(() => {
     };
   });
 });
+
+const knowledgeCardChapterOptions = computed(() => {
+  const names = [
+    ...new Set(
+      props.knowledgeCards
+        .map((card) => card.chapter_name?.trim() || null)
+        .filter((name): name is string => Boolean(name)),
+    ),
+  ].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+
+  return names.map((name) => ({
+    label: name,
+    value: name,
+  }));
+});
+
+const knowledgeCardUnitOptions = computed(() => {
+  const cards = knowledgeCardChapterFilter.value
+    ? props.knowledgeCards.filter(
+        (card) => card.chapter_name === knowledgeCardChapterFilter.value,
+      )
+    : [];
+
+  const names = [
+    ...new Set(
+      cards
+        .map((card) => card.unit_name?.trim() || null)
+        .filter((name): name is string => Boolean(name)),
+    ),
+  ].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+
+  return names.map((name) => ({
+    label: name,
+    value: name,
+  }));
+});
+
+/*
+ * 章節／單元篩選後的知識卡；已選項目即使不在篩選範圍內仍保留，避免 chip 消失。
+ */
+const knowledgeCardSelectOptions = computed<KnowledgeCardSelectOption[]>(() => {
+  let list = allKnowledgeCardSelectOptions.value;
+
+  if (knowledgeCardChapterFilter.value) {
+    list = list.filter((card) => card.chapter_name === knowledgeCardChapterFilter.value);
+  }
+
+  if (knowledgeCardUnitFilter.value) {
+    list = list.filter((card) => card.unit_name === knowledgeCardUnitFilter.value);
+  }
+
+  const selectedIds = new Set(form.knowledge_card_ids);
+  const visibleIds = new Set(list.map((card) => card.id));
+
+  for (const card of allKnowledgeCardSelectOptions.value) {
+    if (selectedIds.has(card.id) && !visibleIds.has(card.id)) {
+      list = [...list, card];
+      visibleIds.add(card.id);
+    }
+  }
+
+  return list;
+});
+
+watch(
+  knowledgeCardSelectOptions,
+  (options) => {
+    knowledgeCardMenuOptions.value = options;
+  },
+  { immediate: true },
+);
+
+function handleKnowledgeCardChapterFilterChange() {
+  knowledgeCardUnitFilter.value = null;
+}
+
+function filterKnowledgeCardOptions(
+  value: string,
+  update: (callback: () => void) => void,
+) {
+  update(() => {
+    const needle = value.trim().toLowerCase();
+    const base = knowledgeCardSelectOptions.value;
+
+    knowledgeCardMenuOptions.value = needle
+      ? base.filter(
+          (card) =>
+            card.title.toLowerCase().includes(needle) ||
+            card.path.toLowerCase().includes(needle),
+        )
+      : base;
+  });
+}
+
+function resetKnowledgeCardFilters() {
+  knowledgeCardChapterFilter.value = null;
+  knowledgeCardUnitFilter.value = null;
+  knowledgeCardMenuOptions.value = knowledgeCardSelectOptions.value;
+}
 
 /*
  * 目前被選中的 Knowledge Cards。
@@ -1375,6 +1524,8 @@ function resetForm() {
   localError.value = '';
 
   b11SelectionAdjusted.value = false;
+
+  resetKnowledgeCardFilters();
 
   formRef.value?.resetValidation();
 
