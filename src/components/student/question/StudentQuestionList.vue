@@ -216,7 +216,16 @@ function getPracticeStatusLabel(question: StudentQuestion): string {
     return '未作答';
   }
 
-  return question.practice.status === 'pending' ? '待批改' : '已作答';
+  switch (question.practice.status) {
+    case 'correct':
+      return '答對';
+    case 'wrong':
+      return '答錯';
+    case 'pending':
+      return '待批改';
+    default:
+      return '已作答';
+  }
 }
 
 function getPracticeStatusColor(question: StudentQuestion): string {
@@ -224,7 +233,16 @@ function getPracticeStatusColor(question: StudentQuestion): string {
     return 'grey-4';
   }
 
-  return question.practice.status === 'pending' ? 'orange-7' : 'teal-7';
+  switch (question.practice.status) {
+    case 'correct':
+      return 'positive';
+    case 'wrong':
+      return 'negative';
+    case 'pending':
+      return 'orange-7';
+    default:
+      return 'teal-7';
+  }
 }
 
 function handleOpenQuestion(questionId: number) {
