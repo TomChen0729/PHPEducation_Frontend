@@ -34,7 +34,7 @@
   &__list-header,
   &__item {
     display: grid;
-    grid-template-columns: 72px minmax(260px, 1fr) 112px 90px 112px 132px;
+    grid-template-columns: 72px minmax(240px, 1fr) 112px 166px 112px 132px;
     align-items: center;
     column-gap: 8px;
   }
@@ -86,16 +86,18 @@
   }
 
   &__number {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 34px;
+    min-width: 44px;
     height: 34px;
+    padding: 0 9px;
     color: #00796b;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 800;
     background: #e0f2f1;
-    border-radius: 50%;
+    border-radius: 999px;
+    white-space: nowrap;
   }
 
   &__question-title {
@@ -151,7 +153,7 @@
   .student-question-list {
     &__list-header,
     &__item {
-      grid-template-columns: 62px minmax(220px, 1fr) 104px 82px 104px 116px;
+      grid-template-columns: 62px minmax(200px, 1fr) 104px 150px 104px 116px;
     }
 
     &__col-action .q-btn {

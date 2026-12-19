@@ -108,6 +108,7 @@
         color="grey-2"
         text-color="grey-8"
         :options="statusOptions"
+        @update:model-value="handleStatusChange"
       />
 
       <q-expansion-item
@@ -245,6 +246,7 @@
             :loading="loading"
             :error-message="errorMessage"
             @open-question="handleOpenQuestion"
+            @open-locked-card="handleOpenLockedCard"
           />
         </q-card-section>
       </q-card>
@@ -477,11 +479,107 @@ watch(
       return;
     }
 
-    resetFilterValues();
+    restoreFiltersFromQuery();
     await Promise.all([loadOverview(id), loadQuestions(id, buildFilters())]);
   },
   { immediate: true },
 );
+
+function getQueryValue(key: string): string | null {
+  const value = route.query[key];
+
+  if (Array.isArray(value)) {
+    return value[0] ?? null;
+  }
+
+  return typeof value === 'string' ? value : null;
+}
+
+function parsePositiveNumber(value: string | null): number | null {
+  if (!value) {
+    return null;
+  }
+
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function restoreFiltersFromQuery() {
+  const scope = getQueryValue('scope');
+  const status = getQueryValue('status');
+  const type = getQueryValue('type');
+
+  filters.scope =
+    scope === 'all'
+      ? null
+      : scope === 'card' || scope === 'unit' || scope === 'chapter' || scope === 'course'
+        ? scope
+        : 'card';
+
+  filters.chapter_id = parsePositiveNumber(getQueryValue('chapter_id'));
+  filters.unit_id = parsePositiveNumber(getQueryValue('unit_id'));
+  filters.knowledge_card_id = parsePositiveNumber(getQueryValue('knowledge_card_id'));
+
+  filters.type =
+    type === 'choice' ||
+    type === 'true_false' ||
+    type === 'fill' ||
+    type === 'debug' ||
+    type === 'interpret' ||
+    type === 'coding'
+      ? type
+      : null;
+
+  filters.status =
+    status === 'answered' || status === 'unanswered' || status === 'all' ? status : 'all';
+
+  filters.keyword = getQueryValue('keyword') ?? '';
+
+  advancedSearchOpen.value = Boolean(
+    filters.chapter_id ||
+      filters.unit_id ||
+      filters.knowledge_card_id ||
+      filters.type ||
+      filters.keyword.trim(),
+  );
+}
+
+function buildFilterQuery(): Record<string, string> {
+  const query: Record<string, string> = {
+    scope: filters.scope ?? 'all',
+    status: filters.status,
+  };
+
+  if (filters.chapter_id !== null) {
+    query.chapter_id = String(filters.chapter_id);
+  }
+
+  if (filters.unit_id !== null) {
+    query.unit_id = String(filters.unit_id);
+  }
+
+  if (filters.knowledge_card_id !== null) {
+    query.knowledge_card_id = String(filters.knowledge_card_id);
+  }
+
+  if (filters.type !== null) {
+    query.type = filters.type;
+  }
+
+  const keyword = filters.keyword.trim();
+  if (keyword) {
+    query.keyword = keyword;
+  }
+
+  return query;
+}
+
+async function syncFilterQuery() {
+  await router.replace({
+    path: route.path,
+    query: buildFilterQuery(),
+  });
+}
 
 function buildFilters(): StudentQuestionFilters {
   return {
@@ -524,7 +622,12 @@ async function applyFilters() {
     return;
   }
 
+  await syncFilterQuery();
   await loadQuestions(courseId.value, buildFilters());
+}
+
+async function handleStatusChange() {
+  await applyFilters();
 }
 
 async function resetFilters() {
@@ -586,7 +689,19 @@ function handleOpenQuestion(questionId: number) {
     path: `/student/question/${questionId}`,
     query: {
       courseId: String(courseId.value),
+      ...buildFilterQuery(),
     },
+  });
+}
+
+function handleOpenLockedCard(cardId: number) {
+  if (!validCourseId.value) {
+    return;
+  }
+
+  void router.push({
+    path: `/student/course/${courseId.value}`,
+    query: { cardId: String(cardId) },
   });
 }
 </script>

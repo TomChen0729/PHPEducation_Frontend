@@ -13,6 +13,23 @@
           </div>
         </div>
       </div>
+
+      <div
+        v-if="questionPosition"
+        class="student-question-answer-page__progress"
+        aria-label="目前題目進度"
+      >
+        <div class="student-question-answer-page__progress-label">
+          第 {{ questionPosition.current }} / {{ questionPosition.total }} 題
+        </div>
+        <q-linear-progress
+          rounded
+          size="7px"
+          color="teal"
+          track-color="teal-1"
+          :value="questionPosition.ratio"
+        />
+      </div>
     </header>
 
     <q-banner
@@ -84,6 +101,12 @@
           <div class="student-question-answer-page__question-topbar">
             <div class="student-question-answer-page__badges">
               <q-badge
+                outline
+                color="blue-grey-6"
+                :label="`Q${selectedQuestion.id}`"
+              />
+
+              <q-badge
                 :color="getQuestionTypeColor(selectedQuestion.type)"
                 :label="getQuestionTypeLabel(selectedQuestion.type)"
               />
@@ -92,7 +115,7 @@
                 v-if="selectedQuestion.bloom_id"
                 outline
                 color="teal-7"
-                :label="selectedQuestion.bloom_id"
+                :label="getBloomDisplayLabel(selectedQuestion.bloom_id)"
               />
 
               <q-badge v-if="isAnswered" color="blue-grey-7" label="已作答・不可重答" />
@@ -403,6 +426,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router';
+import { Dialog } from 'quasar';
 
 import ChoiceAnswer from '../../../components/student/question/ChoiceAnswer.vue';
 import TrueFalseAnswer from '../../../components/student/question/TrueFalseAnswer.vue';
@@ -415,10 +439,15 @@ import CodeExampleViewer from '../../../components/common/CodeExampleViewer.vue'
 import { useStudentQuestions } from '../../../composables/useStudentQuestions.js';
 import type {
   QuestionSystemStatus,
+  StudentPracticeScope,
+  StudentQuestionFilters,
   StudentQuestionReview,
+  StudentQuestionStatusFilter,
   StudentQuestionType,
   StudentSubAnswerResult,
 } from '../../../types/student-question.js';
+
+import { getBloomDisplayLabel } from '../../../utils/learning-display.js';
 
 definePage({
   meta: {
@@ -443,6 +472,83 @@ const courseId = computed(() => {
 
 const validQuestionId = computed(() => Number.isInteger(questionId.value) && questionId.value > 0);
 const validCourseId = computed(() => Number.isInteger(courseId.value) && courseId.value > 0);
+
+function getRouteQueryValue(key: string): string | null {
+  const value = route.query[key];
+
+  if (Array.isArray(value)) {
+    return value[0] ?? null;
+  }
+
+  return typeof value === 'string' ? value : null;
+}
+
+function parsePositiveNumber(value: string | null): number | null {
+  if (!value) {
+    return null;
+  }
+
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function practiceFiltersFromRoute(): StudentQuestionFilters {
+  const rawScope = getRouteQueryValue('scope');
+  const rawStatus = getRouteQueryValue('status');
+  const rawType = getRouteQueryValue('type');
+
+  const scope: StudentPracticeScope | null =
+    rawScope === 'card' ||
+    rawScope === 'unit' ||
+    rawScope === 'chapter' ||
+    rawScope === 'course'
+      ? rawScope
+      : null;
+
+  const status: StudentQuestionStatusFilter =
+    rawStatus === 'answered' || rawStatus === 'unanswered' ? rawStatus : 'all';
+
+  const type: StudentQuestionType | null =
+    rawType === 'choice' ||
+    rawType === 'true_false' ||
+    rawType === 'fill' ||
+    rawType === 'debug' ||
+    rawType === 'interpret' ||
+    rawType === 'coding'
+      ? rawType
+      : null;
+
+  return {
+    scope,
+    chapter_id: parsePositiveNumber(getRouteQueryValue('chapter_id')),
+    unit_id: parsePositiveNumber(getRouteQueryValue('unit_id')),
+    knowledge_card_id: parsePositiveNumber(getRouteQueryValue('knowledge_card_id')),
+    type,
+    status,
+    keyword: getRouteQueryValue('keyword'),
+  };
+}
+
+function preservedPracticeQuery(): Record<string, string> {
+  const query: Record<string, string> = {};
+
+  for (const key of [
+    'scope',
+    'status',
+    'chapter_id',
+    'unit_id',
+    'knowledge_card_id',
+    'type',
+    'keyword',
+  ]) {
+    const value = getRouteQueryValue(key);
+    if (value) {
+      query[key] = value;
+    }
+  }
+
+  return query;
+}
 
 const {
   questions,
@@ -585,6 +691,21 @@ const currentQuestionIndex = computed(() =>
   questions.value.findIndex((question) => question.id === questionId.value),
 );
 
+const questionPosition = computed(() => {
+  const index = currentQuestionIndex.value;
+  const total = questions.value.length;
+
+  if (index < 0 || total === 0) {
+    return null;
+  }
+
+  return {
+    current: index + 1,
+    total,
+    ratio: (index + 1) / total,
+  };
+});
+
 const nextQuestion = computed(() => {
   const index = currentQuestionIndex.value;
   return index < 0 ? null : (questions.value[index + 1] ?? null);
@@ -600,7 +721,7 @@ watch(
     }
 
     if (Number.isInteger(currentCourseId) && currentCourseId > 0 && questions.value.length === 0) {
-      await loadQuestions(currentCourseId);
+      await loadQuestions(currentCourseId, practiceFiltersFromRoute());
     }
 
     await loadQuestion(id);
@@ -614,8 +735,35 @@ async function reloadQuestion() {
   }
 }
 
+async function confirmFormalSubmission(): Promise<boolean> {
+  return await new Promise<boolean>((resolve) => {
+    const dialog = Dialog.create({
+      title: '確認送出答案',
+      message: '正式題目每題只能回答一次，送出後無法修改。確定要送出目前答案嗎？',
+      cancel: {
+        label: '再檢查一下',
+        flat: true,
+        color: 'grey-8',
+      },
+      ok: {
+        label: '確認送出',
+        unelevated: true,
+        color: 'teal',
+      },
+      persistent: true,
+    });
+
+    dialog.onOk(() => resolve(true));
+    dialog.onCancel(() => resolve(false));
+  });
+}
+
 async function handleSubmitOption(optionId: number) {
   if (!selectedQuestion.value || isAnswered.value || selectedQuestion.value.locked) {
+    return;
+  }
+
+  if (!(await confirmFormalSubmission())) {
     return;
   }
 
@@ -627,11 +775,19 @@ async function handleSubmitSubAnswers(answers: Record<string, string>) {
     return;
   }
 
+  if (!(await confirmFormalSubmission())) {
+    return;
+  }
+
   await submitAnswer(selectedQuestion.value.id, { answers });
 }
 
 async function handleSubmitCoding(answer: string | File) {
   if (!selectedQuestion.value || isAnswered.value || selectedQuestion.value.locked) {
+    return;
+  }
+
+  if (!(await confirmFormalSubmission())) {
     return;
   }
 
@@ -650,21 +806,33 @@ function goToNextQuestion() {
   };
 
   if (validCourseId.value) {
-    target.query = { courseId: String(courseId.value) };
+    target.query = {
+      courseId: String(courseId.value),
+      ...preservedPracticeQuery(),
+    };
   }
 
   void router.push(target);
 }
 
 function goToCourseMaterial() {
-  if (validCourseId.value) {
-    void router.push(`/student/course/${courseId.value}`);
+  if (!validCourseId.value) {
+    return;
   }
+
+  const cardId = selectedQuestion.value?.locked_cards?.[0]?.id;
+  void router.push({
+    path: `/student/course/${courseId.value}`,
+    query: cardId ? { cardId: String(cardId) } : {},
+  });
 }
 
 function goBack() {
   if (validCourseId.value) {
-    void router.push(`/student/course/${courseId.value}/questions`);
+    void router.push({
+      path: `/student/course/${courseId.value}/questions`,
+      query: preservedPracticeQuery(),
+    });
     return;
   }
 

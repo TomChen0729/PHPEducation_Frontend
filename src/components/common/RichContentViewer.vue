@@ -1,9 +1,27 @@
 <template>
-  <div class="rich-content-viewer" v-html="safeContent" />
+  <div class="rich-content-viewer" v-html="safeContent" @click="handleContentClick" />
+
+  <q-dialog v-model="imageDialogOpen">
+    <q-card class="rich-content-viewer__image-dialog-card">
+      <q-card-section class="rich-content-viewer__image-dialog-header">
+        <div>
+          <div class="rich-content-viewer__image-dialog-title">教材圖片</div>
+          <div v-if="imageAlt" class="rich-content-viewer__image-dialog-caption">{{ imageAlt }}</div>
+        </div>
+        <q-btn flat round dense icon="close" color="grey-7" @click="imageDialogOpen = false" />
+      </q-card-section>
+
+      <q-separator />
+
+      <q-card-section class="rich-content-viewer__image-dialog-body">
+        <img :src="imageSrc" :alt="imageAlt || '教材圖片'" />
+      </q-card-section>
+    </q-card>
+  </q-dialog>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 
 import DOMPurify from 'dompurify';
 
@@ -16,6 +34,21 @@ import DOMPurify from 'dompurify';
 const props = defineProps<{
   content: string;
 }>();
+
+const imageDialogOpen = ref(false);
+const imageSrc = ref('');
+const imageAlt = ref('');
+
+function handleContentClick(event: MouseEvent) {
+  const target = event.target;
+  if (!(target instanceof HTMLImageElement)) {
+    return;
+  }
+
+  imageSrc.value = target.currentSrc || target.src;
+  imageAlt.value = target.alt || target.title || '';
+  imageDialogOpen.value = true;
+}
 
 /*
  * ============================================================

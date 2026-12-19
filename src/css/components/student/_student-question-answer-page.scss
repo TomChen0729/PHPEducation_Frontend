@@ -45,6 +45,18 @@
     font-size: 14px;
   }
 
+  &__progress {
+    width: min(220px, 28vw);
+  }
+
+  &__progress-label {
+    margin-bottom: 7px;
+    color: #546e7a;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: right;
+  }
+
   /*
    * ==========================================================
    * State
@@ -440,6 +452,19 @@
 @media (max-width: 600px) {
   .student-question-answer-page {
     padding: 16px;
+
+    &__header {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+
+    &__progress {
+      width: 100%;
+    }
+
+    &__progress-label {
+      text-align: left;
+    }
 
     &__page-title {
       font-size: 22px;

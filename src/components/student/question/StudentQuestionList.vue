@@ -24,7 +24,7 @@
 
     <div v-else class="student-question-list__content">
       <div class="student-question-list__list-header">
-        <div class="student-question-list__col-number">題號</div>
+        <div class="student-question-list__col-number">題目編號</div>
         <div class="student-question-list__col-main">題目</div>
         <div class="student-question-list__col-type">題型</div>
         <div class="student-question-list__col-bloom">Bloom</div>
@@ -34,13 +34,13 @@
 
       <q-list bordered separator class="student-question-list__list">
         <q-item
-          v-for="(question, index) in questions"
+          v-for="question in questions"
           :key="question.id"
           class="student-question-list__item"
         >
           <q-item-section class="student-question-list__col-number">
             <div class="student-question-list__number">
-              {{ index + 1 }}
+              Q{{ question.id }}
             </div>
           </q-item-section>
 
@@ -77,7 +77,7 @@
                 v-if="question.bloom_id"
                 outline
                 color="teal-7"
-                :label="question.bloom_id"
+                :label="getBloomDisplayLabel(question.bloom_id)"
               />
 
               <q-badge
@@ -95,7 +95,7 @@
           </q-item-section>
 
           <q-item-section class="student-question-list__col-bloom">
-            <q-badge v-if="question.bloom_id" outline color="teal-7" :label="question.bloom_id" />
+            <q-badge v-if="question.bloom_id" outline color="teal-7" :label="getBloomDisplayLabel(question.bloom_id)" />
             <span v-else class="student-question-list__muted">—</span>
           </q-item-section>
 
@@ -111,11 +111,11 @@
             <q-btn
               v-if="question.locked && !question.practice"
               outline
-              color="grey-6"
-              icon="lock"
-              label="尚未解鎖"
+              color="orange-8"
+              icon="menu_book"
+              label="前往教材"
               no-caps
-              disable
+              @click="handleOpenLockedCard(question)"
             />
 
             <q-btn
@@ -137,6 +137,7 @@
 
 <script setup lang="ts">
 import type { StudentPracticeScope, StudentQuestion, StudentQuestionType } from '../../../types/student-question';
+import { getBloomDisplayLabel } from '../../../utils/learning-display.js';
 
 defineProps<{
   questions: StudentQuestion[];
@@ -146,6 +147,7 @@ defineProps<{
 
 const emit = defineEmits<{
   'open-question': [questionId: number];
+  'open-locked-card': [cardId: number];
 }>();
 
 function getQuestionTypeLabel(type: StudentQuestionType): string {
@@ -247,5 +249,12 @@ function getPracticeStatusColor(question: StudentQuestion): string {
 
 function handleOpenQuestion(questionId: number) {
   emit('open-question', questionId);
+}
+
+function handleOpenLockedCard(question: StudentQuestion) {
+  const cardId = question.locked_cards?.[0]?.id;
+  if (cardId) {
+    emit('open-locked-card', cardId);
+  }
 }
 </script>

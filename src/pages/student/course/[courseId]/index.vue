@@ -282,6 +282,7 @@
           :tree="displayTree"
           theme="student"
           :actions-disabled="readingCardId !== null"
+          :focus-card-id="focusedKnowledgeCardId"
           show-chapter-graph-button
           show-unit-graph-button
           @quiz-card="handleQuizCard"
@@ -360,6 +361,13 @@ const route = useRoute();
 const router = useRouter();
 
 const viewMode = ref<MaterialViewMode>('tree');
+const focusedKnowledgeCardId = computed<number | null>(() => {
+  const raw = route.query.cardId;
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : null;
+});
+
 const selectedChapterId = ref<number | null>(null);
 const selectedUnitId = ref<number | null>(null);
 const graphChapterId = ref<number | null>(null);
@@ -520,6 +528,13 @@ watch(
   },
   { immediate: true },
 );
+
+
+watch(focusedKnowledgeCardId, (cardId) => {
+  if (cardId) {
+    viewMode.value = 'tree';
+  }
+}, { immediate: true });
 
 watch(viewMode, (mode) => {
   if (mode !== 'graph') {

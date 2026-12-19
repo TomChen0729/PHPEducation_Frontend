@@ -33,6 +33,8 @@
           expand-separator
           class="material-tree-viewer__chapter"
           header-class="material-tree-viewer__chapter-header"
+          :model-value="expandedChapterIds.has(chapter.id)"
+          @update:model-value="setChapterExpanded(chapter.id, $event)"
         >
           <template #header>
             <q-item-section avatar>
@@ -127,6 +129,8 @@
               :key="unit.id"
               class="material-tree-viewer__unit"
               header-class="material-tree-viewer__unit-header"
+              :model-value="expandedUnitIds.has(unit.id)"
+              @update:model-value="setUnitExpanded(unit.id, $event)"
             >
               <template #header>
                 <q-item-section avatar>
@@ -251,6 +255,9 @@
                   expand-separator
                   class="material-tree-viewer__card"
                   header-class="material-tree-viewer__card-header"
+                  :data-card-id="card.id"
+                  :model-value="expandedCardKeys.has(cardExpansionKey(unit.id, card.id))"
+                  @update:model-value="setCardExpanded(unit.id, card.id, $event)"
                 >
                   <template #header>
                     <q-item-section avatar>
@@ -277,7 +284,7 @@
                       </q-item-label>
 
                       <q-item-label v-if="card.type" caption>
-                        {{ card.type }}
+                        {{ getKnowledgeCardTypeLabel(card.type) }}
                       </q-item-label>
                     </q-item-section>
 
@@ -400,11 +407,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 
 import CodeExampleViewer from '../common/CodeExampleViewer.vue';
 
 import RichContentViewer from '../common/RichContentViewer.vue';
+import { getKnowledgeCardTypeLabel } from '../../utils/learning-display.js';
 
 import type {
   MaterialChapterNode,
@@ -431,6 +439,8 @@ const props = withDefaults(
     chapterGraphAction?: (chapter: MaterialChapterNode) => void;
 
     unitGraphAction?: (unit: MaterialUnitNode) => void;
+
+    focusCardId?: number | null;
   }>(),
   {
     theme: 'teacher',
@@ -442,6 +452,8 @@ const props = withDefaults(
     showChapterGraphButton: false,
 
     showUnitGraphButton: false,
+
+    focusCardId: null,
   },
 );
 
@@ -492,6 +504,85 @@ const emit = defineEmits<{
 }>();
 
 const theme = computed(() => props.theme);
+
+const expandedChapterIds = ref(new Set<number>());
+const expandedUnitIds = ref(new Set<number>());
+const expandedCardKeys = ref(new Set<string>());
+
+function cardExpansionKey(unitId: number, cardId: number): string {
+  return `${unitId}:${cardId}`;
+}
+
+function setChapterExpanded(chapterId: number, opened: boolean) {
+  const next = new Set(expandedChapterIds.value);
+  if (opened) {
+    next.add(chapterId);
+  } else {
+    next.delete(chapterId);
+  }
+  expandedChapterIds.value = next;
+}
+
+function setUnitExpanded(unitId: number, opened: boolean) {
+  const next = new Set(expandedUnitIds.value);
+  if (opened) {
+    next.add(unitId);
+  } else {
+    next.delete(unitId);
+  }
+  expandedUnitIds.value = next;
+}
+
+function setCardExpanded(unitId: number, cardId: number, opened: boolean) {
+  const key = cardExpansionKey(unitId, cardId);
+  const next = new Set(expandedCardKeys.value);
+  if (opened) {
+    next.add(key);
+  } else {
+    next.delete(key);
+  }
+  expandedCardKeys.value = next;
+}
+
+function findCardLocation(cardId: number) {
+  for (const chapter of props.tree?.chapters ?? []) {
+    for (const unit of chapter.units) {
+      if (unit.knowledge_cards.some((card) => card.id === cardId)) {
+        return { chapterId: chapter.id, unitId: unit.id };
+      }
+    }
+  }
+  return null;
+}
+
+watch(
+  [() => props.focusCardId, () => props.tree],
+  async ([cardId]) => {
+    if (!cardId) {
+      return;
+    }
+
+    const location = findCardLocation(cardId);
+    if (!location) {
+      return;
+    }
+
+    setChapterExpanded(location.chapterId, true);
+    setUnitExpanded(location.unitId, true);
+    setCardExpanded(location.unitId, cardId, true);
+
+    await nextTick();
+    await nextTick();
+
+    if (typeof document !== 'undefined') {
+      const element = document.querySelector<HTMLElement>(
+        `.material-tree-viewer__card[data-card-id="${cardId}"]`,
+      );
+      element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  },
+  { immediate: true, deep: true },
+);
 
 function handleViewChapterGraph(chapter: MaterialChapterNode) {
   if (props.chapterGraphAction) {
