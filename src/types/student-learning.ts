@@ -63,7 +63,3 @@ export interface StudentLearningProgressResponse {
   progress: StudentLearningProgress;
 }
 
-export interface StudentKnowledgeCardReadResponse {
-  completed: boolean;
-  completed_at: string | null;
-}

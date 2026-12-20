@@ -129,7 +129,6 @@
             <div>
               <div class="student-knowledge-card-quiz-page__question-meta">
                 <q-badge color="teal-7" outline :label="questionTypeLabel(activeQuestion.type)" />
-                <q-badge color="blue-grey-7" outline label="B11" />
                 <q-badge v-if="activeQuestion.correct" color="positive" label="已答對" />
                 <q-badge
                   v-else-if="activeQuestion.answered"

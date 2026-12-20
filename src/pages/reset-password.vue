@@ -235,15 +235,15 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { useRouter } from 'vue-router';
 
 import { useAuth } from '../composables/useAuth';
 
 import type { ForgotPasswordRole } from '../types/auth';
 import type { QForm } from 'quasar';
 
-const route = useRoute();
 const router = useRouter();
+const route = router.currentRoute.value;
 
 const formRef = ref<QForm | null>(null);
 

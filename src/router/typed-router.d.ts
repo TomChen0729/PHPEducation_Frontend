@@ -96,6 +96,7 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | '/student/'
       | '/student/course/[courseId]/'
+      | '/student/course/[courseId]/history'
       | '/student/course/[courseId]/knowledge-card/[cardId]/quiz'
       | '/student/course/[courseId]/questions'
       | '/student/courses'
@@ -112,6 +113,13 @@ declare module 'vue-router/auto-routes' {
     '/student/course/[courseId]/': RouteRecordInfo<
       '/student/course/[courseId]/',
       '/student/course/:courseId',
+      { courseId: ParamValue<true> },
+      { courseId: ParamValue<false> },
+      | never
+    >,
+    '/student/course/[courseId]/history': RouteRecordInfo<
+      '/student/course/[courseId]/history',
+      '/student/course/:courseId/history',
       { courseId: ParamValue<true> },
       { courseId: ParamValue<false> },
       | never
@@ -281,6 +289,7 @@ declare module 'vue-router/auto-routes' {
         | '/student'
         | '/student/'
         | '/student/course/[courseId]/'
+        | '/student/course/[courseId]/history'
         | '/student/course/[courseId]/knowledge-card/[cardId]/quiz'
         | '/student/course/[courseId]/questions'
         | '/student/courses'
@@ -302,6 +311,14 @@ declare module 'vue-router/auto-routes' {
     'src/pages/student/course/[courseId]/index.vue': {
       routes:
         | '/student/course/[courseId]/'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/student/course/[courseId]/history.vue': {
+      routes:
+        | '/student/course/[courseId]/history'
       views:
         | never
       pathParamNames:

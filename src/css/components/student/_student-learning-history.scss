@@ -1,0 +1,372 @@
+.student-learning-history-page {
+  min-height: 100%;
+  background: #f7faf9;
+
+  &__shell {
+    width: min(1180px, calc(100% - 40px));
+    margin: 0 auto;
+    padding: 28px 0 56px;
+  }
+
+  &__back {
+    margin-bottom: 18px;
+  }
+
+  &__header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 24px;
+
+    h1 {
+      margin: 4px 0 2px;
+      color: #173139;
+      font-size: 32px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    p {
+      margin: 0;
+      color: #73858b;
+      font-size: 14px;
+    }
+  }
+
+  &__eyebrow,
+  &__section-kicker {
+    color: #0b8f82;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .08em;
+  }
+
+  &__header-progress {
+    text-align: right;
+
+    strong {
+      display: block;
+      color: #078c7e;
+      font-size: 30px;
+      line-height: 1;
+    }
+
+    span {
+      display: block;
+      margin-top: 6px;
+      color: #75858b;
+      font-size: 13px;
+    }
+  }
+
+  &__loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 280px;
+    color: #607d8b;
+  }
+
+  &__current-card,
+  &__timeline,
+  &__next-card {
+    border-color: #dce7e5;
+    border-radius: 16px;
+    background: #fff;
+  }
+
+  &__current-card {
+    margin-bottom: 16px;
+    background: linear-gradient(110deg, #ffffff 0%, #eefaf8 100%);
+
+    .q-card__section {
+      padding: 22px 24px;
+    }
+  }
+
+  &__current-grid {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    margin-top: 10px;
+  }
+
+  &__current-path {
+    color: #6f8187;
+    font-size: 14px;
+  }
+
+  &__current-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 5px;
+    color: #173139;
+    font-size: 21px;
+    font-weight: 800;
+  }
+
+  &__current-meta {
+    margin-top: 6px;
+    color: #657a80;
+    font-size: 13px;
+  }
+
+  &__empty-copy {
+    margin-top: 10px;
+    color: #6c7f84;
+  }
+
+  &__next-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  &__next-card {
+    .q-card__section {
+      min-height: 160px;
+      padding: 20px 22px;
+    }
+
+    strong {
+      display: block;
+      margin-top: 14px;
+      color: #20383e;
+      font-size: 16px;
+    }
+
+    p {
+      margin: 6px 0 12px;
+      color: #75878d;
+      font-size: 13px;
+    }
+  }
+
+  &__next-label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: #0a8f82;
+    font-size: 13px;
+    font-weight: 800;
+  }
+
+  &__timeline {
+    overflow: hidden;
+  }
+
+  &__timeline-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 20px 22px;
+  }
+
+  &__timeline-title {
+    color: #20363d;
+    font-size: 18px;
+    font-weight: 800;
+  }
+
+  &__timeline-caption {
+    margin-top: 3px;
+    color: #7b8a90;
+    font-size: 13px;
+  }
+
+  &__legend {
+    display: flex;
+    gap: 14px;
+    color: #667a80;
+    font-size: 12px;
+
+    span {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    i {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+
+    .is-completed { background: #27ae60; }
+    .is-progress { background: #0a9f91; }
+    .is-not-started { background: #c9d2d4; }
+  }
+
+  &__chapters {
+    padding: 4px 22px 24px;
+  }
+
+  &__chapter {
+    padding: 18px 0 8px;
+
+    & + & {
+      border-top: 1px solid #e7eeee;
+    }
+  }
+
+  &__chapter-head {
+    display: grid;
+    grid-template-columns: minmax(220px, auto) minmax(180px, 320px);
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 14px;
+  }
+
+  &__chapter-title {
+    color: #087d72;
+    font-size: 16px;
+    font-weight: 800;
+  }
+
+  &__chapter-count {
+    margin-top: 2px;
+    color: #839096;
+    font-size: 12px;
+  }
+
+  &__unit {
+    padding: 10px 0 8px 18px;
+  }
+
+  &__unit-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+    color: #65787e;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  &__cards {
+    display: grid;
+    gap: 8px;
+  }
+
+  &__card-row {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid #e3eaea;
+    border-radius: 12px;
+    background: #fff;
+    text-align: left;
+    cursor: pointer;
+    transition: .18s ease;
+
+    &:hover {
+      border-color: #8bcfc8;
+      transform: translateY(-1px);
+      box-shadow: 0 5px 14px rgba(16, 93, 84, .06);
+    }
+
+    &--current {
+      border-color: #24a89b;
+      background: #f0fbf9;
+      box-shadow: inset 3px 0 0 #11a596;
+    }
+  }
+
+  &__status-dot {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    place-items: center;
+    border-radius: 50%;
+    color: #8fa0a4;
+    background: #f1f4f4;
+  }
+
+  &__card-row--completed &__status-dot {
+    color: #fff;
+    background: #31b96a;
+  }
+
+  &__card-row--in_progress &__status-dot,
+  &__card-row--retry &__status-dot {
+    color: #fff;
+    background: #0fa396;
+  }
+
+  &__card-main {
+    min-width: 0;
+  }
+
+  &__card-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+    color: #263b41;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  &__card-caption {
+    display: block;
+    margin-top: 3px;
+    color: #849196;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 760px) {
+  .student-learning-history-page {
+    &__shell {
+      width: min(100% - 24px, 1180px);
+      padding-top: 18px;
+    }
+
+    &__header,
+    &__current-grid,
+    &__timeline-head {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+
+    &__header-progress {
+      text-align: left;
+    }
+
+    &__next-grid {
+      grid-template-columns: 1fr;
+    }
+
+    &__chapter-head {
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    &__unit {
+      padding-left: 0;
+    }
+
+    &__card-row {
+      grid-template-columns: 32px minmax(0, 1fr);
+    }
+
+    &__card-row > .q-badge {
+      grid-column: 2;
+      justify-self: start;
+    }
+
+    &__legend {
+      flex-wrap: wrap;
+    }
+  }
+}

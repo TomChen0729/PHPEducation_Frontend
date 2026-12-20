@@ -110,14 +110,6 @@
                 :color="getQuestionTypeColor(selectedQuestion.type)"
                 :label="getQuestionTypeLabel(selectedQuestion.type)"
               />
-
-              <q-badge
-                v-if="selectedQuestion.bloom_id"
-                outline
-                color="teal-7"
-                :label="getBloomDisplayLabel(selectedQuestion.bloom_id)"
-              />
-
               <q-badge v-if="isAnswered" color="blue-grey-7" label="已作答・不可重答" />
             </div>
 
@@ -436,7 +428,7 @@ import DebugAnswer from '../../../components/student/question/DebugAnswer.vue';
 import CodingAnswer from '../../../components/student/question/CodingAnswer.vue';
 import KnowledgeCardHintDialog from '../../../components/student/question/KnowledgeCardHintDialog.vue';
 import CodeExampleViewer from '../../../components/common/CodeExampleViewer.vue';
-import { useStudentQuestions } from '../../../composables/useStudentQuestions.js';
+import { useStudentQuestions } from '../../../composables/useStudentQuestions';
 import type {
   QuestionSystemStatus,
   StudentPracticeScope,
@@ -445,9 +437,8 @@ import type {
   StudentQuestionStatusFilter,
   StudentQuestionType,
   StudentSubAnswerResult,
-} from '../../../types/student-question.js';
+} from '../../../types/student-question';
 
-import { getBloomDisplayLabel } from '../../../utils/learning-display.js';
 
 definePage({
   meta: {
@@ -506,7 +497,9 @@ function practiceFiltersFromRoute(): StudentQuestionFilters {
       : null;
 
   const status: StudentQuestionStatusFilter =
-    rawStatus === 'answered' || rawStatus === 'unanswered' ? rawStatus : 'all';
+    rawStatus === 'unanswered' || rawStatus === 'correct' || rawStatus === 'wrong'
+      ? rawStatus
+      : 'all';
 
   const type: StudentQuestionType | null =
     rawType === 'choice' ||

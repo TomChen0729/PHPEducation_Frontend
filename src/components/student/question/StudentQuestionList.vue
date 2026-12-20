@@ -27,7 +27,6 @@
         <div class="student-question-list__col-number">題目編號</div>
         <div class="student-question-list__col-main">題目</div>
         <div class="student-question-list__col-type">題型</div>
-        <div class="student-question-list__col-bloom">Bloom</div>
         <div class="student-question-list__col-attempt">作答狀態</div>
         <div class="student-question-list__col-action">操作</div>
       </div>
@@ -72,14 +71,6 @@
                 :color="getQuestionTypeColor(question.type)"
                 :label="getQuestionTypeLabel(question.type)"
               />
-
-              <q-badge
-                v-if="question.bloom_id"
-                outline
-                color="teal-7"
-                :label="getBloomDisplayLabel(question.bloom_id)"
-              />
-
               <q-badge
                 :color="getPracticeStatusColor(question)"
                 :label="getPracticeStatusLabel(question)"
@@ -93,12 +84,6 @@
               :label="getQuestionTypeLabel(question.type)"
             />
           </q-item-section>
-
-          <q-item-section class="student-question-list__col-bloom">
-            <q-badge v-if="question.bloom_id" outline color="teal-7" :label="getBloomDisplayLabel(question.bloom_id)" />
-            <span v-else class="student-question-list__muted">—</span>
-          </q-item-section>
-
           <q-item-section class="student-question-list__col-attempt">
             <q-badge
               :color="getPracticeStatusColor(question)"
@@ -108,26 +93,29 @@
           </q-item-section>
 
           <q-item-section side class="student-question-list__col-action">
-            <q-btn
-              v-if="question.locked && !question.practice"
-              outline
-              color="orange-8"
-              icon="menu_book"
-              label="前往教材"
-              no-caps
-              @click="handleOpenLockedCard(question)"
-            />
+            <div class="student-question-list__action-stack">
+              <q-btn
+                v-if="question.locked && !question.practice"
+                outline
+                color="orange-8"
+                icon="menu_book"
+                label="前往教材"
+                no-caps
+                @click="handleOpenLockedCard(question)"
+              />
 
-            <q-btn
-              v-else
-              :outline="Boolean(question.practice)"
-              :unelevated="!question.practice"
-              color="teal"
-              :icon="question.practice ? 'visibility' : 'play_arrow'"
-              :label="question.practice ? '查看結果' : '開始作答'"
-              no-caps
-              @click="handleOpenQuestion(question.id)"
-            />
+              <template v-else>
+                <q-btn
+                  :outline="Boolean(question.practice)"
+                  :unelevated="!question.practice"
+                  color="teal"
+                  :icon="question.practice ? 'visibility' : 'play_arrow'"
+                  :label="question.practice ? '查看結果' : '開始作答'"
+                  no-caps
+                  @click="question.practice ? handleOpenResult(question.id) : handleOpenQuestion(question.id)"
+                />
+              </template>
+            </div>
           </q-item-section>
         </q-item>
       </q-list>
@@ -137,7 +125,6 @@
 
 <script setup lang="ts">
 import type { StudentPracticeScope, StudentQuestion, StudentQuestionType } from '../../../types/student-question';
-import { getBloomDisplayLabel } from '../../../utils/learning-display.js';
 
 defineProps<{
   questions: StudentQuestion[];
@@ -148,6 +135,7 @@ defineProps<{
 const emit = defineEmits<{
   'open-question': [questionId: number];
   'open-locked-card': [cardId: number];
+  'open-result': [questionId: number];
 }>();
 
 function getQuestionTypeLabel(type: StudentQuestionType): string {
@@ -256,5 +244,10 @@ function handleOpenLockedCard(question: StudentQuestion) {
   if (cardId) {
     emit('open-locked-card', cardId);
   }
+}
+
+
+function handleOpenResult(questionId: number) {
+  emit('open-result', questionId);
 }
 </script>

@@ -5,6 +5,7 @@ import type {
   StudentKnowledgeCardQuizSubmitResponse,
   StudentQuestionFilters,
   StudentQuestionListResponse,
+  StudentQuestionRecordListResponse,
   StudentQuestionRecordResponse,
   StudentQuestionResponse,
   StudentQuestionSubmitRequest,
@@ -40,6 +41,15 @@ export const studentQuestionApi = {
     }
 
     return api.post<StudentQuestionSubmitResponse>(`/student/questions/${questionId}/submit`, data);
+  },
+
+  getQuestionRecords(courseId: number, questionId?: number) {
+    return api.get<StudentQuestionRecordListResponse>(
+      `/student/courses/${courseId}/question-records`,
+      {
+        params: questionId ? { question_id: questionId } : undefined,
+      },
+    );
   },
 
   getQuestionRecord(recordId: number) {

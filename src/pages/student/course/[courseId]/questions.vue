@@ -12,12 +12,50 @@
       </div>
 
       <div v-if="!loading && validCourseId" class="student-question-page__header-counts">
+        <q-btn
+          flat
+          color="teal-8"
+          icon="history_edu"
+          label="學習歷程"
+          no-caps
+          @click="openLearningHistory"
+        />
         <q-badge outline color="teal-7"> 顯示 {{ questionCount }} 題 </q-badge>
         <span v-if="overviewQuestions.length > 0" class="student-question-page__header-total">
           全部 {{ overviewQuestions.length }} 題
         </span>
       </div>
     </header>
+
+    <q-card
+      v-if="validCourseId && continueTarget"
+      flat
+      bordered
+      class="student-question-page__continue-card"
+    >
+      <q-card-section class="student-question-page__continue-card-content">
+        <div class="student-question-page__continue-main">
+          <div class="student-question-page__continue-icon">
+            <q-icon name="play_circle" size="26px" />
+          </div>
+          <div>
+            <div class="student-question-page__continue-title">繼續題目練習</div>
+            <div class="student-question-page__continue-caption">
+              接續：Q{{ continueTarget.question_id }} {{ continueTarget.title }}
+            </div>
+          </div>
+        </div>
+
+        <q-btn
+          unelevated
+          color="teal"
+          icon-right="arrow_forward"
+          label="繼續作答"
+          no-caps
+          @click="continuePractice"
+        />
+      </q-card-section>
+    </q-card>
 
     <q-banner
       v-if="!validCourseId"
@@ -247,10 +285,74 @@
             :error-message="errorMessage"
             @open-question="handleOpenQuestion"
             @open-locked-card="handleOpenLockedCard"
+            @open-result="openQuestionResult"
           />
         </q-card-section>
       </q-card>
     </template>
+
+    <q-dialog v-model="resultDialogOpen">
+      <q-card class="student-question-page__history-dialog">
+        <q-card-section class="student-question-page__history-header">
+          <div>
+            <div class="student-question-page__history-title">Q{{ selectedResultQuestion?.id }} 作答結果</div>
+            <div class="student-question-page__history-caption">{{ selectedResultQuestion?.title }}</div>
+          </div>
+          <q-btn flat round dense icon="close" @click="resultDialogOpen = false" />
+        </q-card-section>
+        <q-separator />
+        <q-card-section class="student-question-page__history-body student-question-page__history-body--single">
+          <div v-if="resultLoading" class="student-question-page__history-state">
+            <q-spinner color="teal" size="34px" />
+            <div>作答結果載入中...</div>
+          </div>
+          <q-banner v-else-if="resultErrorMessage" rounded class="bg-red-1 text-negative">
+            <template #avatar><q-icon name="error_outline" /></template>
+            {{ resultErrorMessage }}
+          </q-banner>
+          <div v-else-if="selectedResultQuestion?.practice" class="student-question-page__history-detail">
+            <div class="student-question-page__history-summary">
+              <div>
+                <div class="student-question-page__history-label">作答狀態</div>
+                <q-badge :color="selectedResultQuestion.practice.status === 'correct' ? 'positive' : selectedResultQuestion.practice.status === 'wrong' ? 'negative' : 'orange-7'" :label="selectedResultQuestion.practice.status === 'correct' ? '答對' : selectedResultQuestion.practice.status === 'wrong' ? '答錯' : '待批改'" />
+              </div>
+              <div>
+                <div class="student-question-page__history-label">題型</div>
+                <strong>{{ getQuestionTypeLabel(selectedResultQuestion.type) }}</strong>
+              </div>
+              <div>
+                <div class="student-question-page__history-label">作答時間</div>
+                <strong>{{ selectedResultQuestion.practice.answered_at ? formatHistoryTime(selectedResultQuestion.practice.answered_at) : '—' }}</strong>
+              </div>
+            </div>
+
+            <template v-if="selectedResultQuestion.practice.review">
+              <div v-if="selectedResultQuestion.practice.review.subs.length" class="student-question-page__history-subs">
+                <div class="student-question-page__history-label">答案對照</div>
+                <div v-for="sub in selectedResultQuestion.practice.review.subs" :key="sub.sub_id" class="student-question-page__history-sub student-question-page__history-sub--stack">
+                  <div><strong>第 {{ sub.sub_id }} 題</strong></div>
+                  <div>我的答案：{{ sub.my_answer || '（未作答）' }}</div>
+                  <div>正確答案：{{ sub.correct_answer || '—' }}</div>
+                  <div v-if="sub.description" class="text-grey-7">{{ sub.description }}</div>
+                </div>
+              </div>
+              <div v-else class="student-question-page__history-answer">
+                <div class="student-question-page__history-label">我的答案</div>
+                <pre>{{ selectedResultQuestion.practice.review.my_answer || '—' }}</pre>
+                <div class="student-question-page__history-label q-mt-md">正確答案</div>
+                <pre>{{ selectedResultQuestion.practice.review.correct_answer || '—' }}</pre>
+              </div>
+              <div v-if="selectedResultQuestion.practice.review.explanation" class="student-question-page__history-answer">
+                <div class="student-question-page__history-label">答案說明</div>
+                <div>{{ selectedResultQuestion.practice.review.explanation }}</div>
+              </div>
+            </template>
+          </div>
+        </q-card-section>
+      </q-card>
+    </q-dialog>
+
+
   </div>
 </template>
 
@@ -286,12 +388,23 @@ const courseId = computed(() => {
 
 const validCourseId = computed(() => Number.isInteger(courseId.value) && courseId.value > 0);
 
-const { questions, questionStructure, loading, errorMessage, questionCount, loadQuestions } =
-  useStudentQuestions();
+const {
+  questions,
+  questionStructure,
+  continueTarget,
+  loading,
+  errorMessage,
+  questionCount,
+  loadQuestions,
+} = useStudentQuestions();
 
 const overviewQuestions = ref<StudentQuestion[]>([]);
 const overviewLoading = ref(false);
 const advancedSearchOpen = ref(false);
+const resultDialogOpen = ref(false);
+const resultLoading = ref(false);
+const resultErrorMessage = ref('');
+const selectedResultQuestion = ref<StudentQuestion | null>(null);
 
 const filters = reactive<{
   scope: StudentPracticeScope | null;
@@ -346,7 +459,8 @@ const scopeCards: Array<{
 const statusOptions: Array<{ label: string; value: StudentQuestionStatusFilter }> = [
   { label: '全部', value: 'all' },
   { label: '未作答', value: 'unanswered' },
-  { label: '已作答', value: 'answered' },
+  { label: '答對', value: 'correct' },
+  { label: '答錯', value: 'wrong' },
 ];
 
 const questionTypeOptions: Array<{ label: string; value: StudentQuestionType }> = [
@@ -393,24 +507,43 @@ const hierarchyGuide = computed(() => {
 });
 
 const chapterOptions = computed(() =>
-  questionStructure.value.map((chapter) => ({ label: chapter.name, value: chapter.id })),
+  questionStructure.value.map((chapter, chapterIndex) => ({
+    label: `${chapterIndex + 1} ${chapter.name}`,
+    value: chapter.id,
+  })),
 );
 
 const selectedChapter = computed(() =>
   questionStructure.value.find((chapter) => chapter.id === filters.chapter_id),
 );
 
+const selectedChapterNumber = computed(() => {
+  const index = questionStructure.value.findIndex((chapter) => chapter.id === filters.chapter_id);
+  return index >= 0 ? index + 1 : null;
+});
+
 const unitOptions = computed(() =>
-  (selectedChapter.value?.units ?? []).map((unit) => ({ label: unit.name, value: unit.id })),
+  (selectedChapter.value?.units ?? []).map((unit, unitIndex) => ({
+    label: `${selectedChapterNumber.value ?? 1}.${unitIndex + 1} ${unit.name}`,
+    value: unit.id,
+  })),
 );
 
 const selectedUnit = computed(() =>
   selectedChapter.value?.units.find((unit) => unit.id === filters.unit_id),
 );
 
+const selectedUnitNumber = computed(() => {
+  const unitIndex = selectedChapter.value?.units.findIndex((unit) => unit.id === filters.unit_id) ?? -1;
+  if (unitIndex < 0) return null;
+  return `${selectedChapterNumber.value ?? 1}.${unitIndex + 1}`;
+});
+
 const knowledgeCardOptions = computed(() =>
-  (selectedUnit.value?.knowledge_cards ?? []).map((card) => ({
-    label: card.completed ? `${card.title}（已完成）` : `${card.title}（尚未完成）`,
+  (selectedUnit.value?.knowledge_cards ?? []).map((card, cardIndex) => ({
+    label: `${selectedUnitNumber.value ?? '1.1'}.${cardIndex + 1} ${card.title}${
+      card.completed ? '（已完成）' : '（尚未完成）'
+    }`,
     value: card.id,
   })),
 );
@@ -458,10 +591,12 @@ const activeFilterLabels = computed(() => {
     labels.push(selectedType.label);
   }
 
-  if (filters.status === 'answered') {
-    labels.push('已作答');
-  } else if (filters.status === 'unanswered') {
+  if (filters.status === 'unanswered') {
     labels.push('未作答');
+  } else if (filters.status === 'correct') {
+    labels.push('答對');
+  } else if (filters.status === 'wrong') {
+    labels.push('答錯');
   }
 
   const keyword = filters.keyword.trim();
@@ -531,7 +666,9 @@ function restoreFiltersFromQuery() {
       : null;
 
   filters.status =
-    status === 'answered' || status === 'unanswered' || status === 'all' ? status : 'all';
+    status === 'unanswered' || status === 'correct' || status === 'wrong' || status === 'all'
+      ? status
+      : 'all';
 
   filters.keyword = getQueryValue('keyword') ?? '';
 
@@ -673,6 +810,82 @@ function handleChapterChange() {
 
 function handleUnitChange() {
   filters.knowledge_card_id = null;
+}
+
+async function openQuestionResult(questionId: number) {
+  resultDialogOpen.value = true;
+  selectedResultQuestion.value = null;
+  resultErrorMessage.value = '';
+  resultLoading.value = true;
+
+  try {
+    const response = await studentQuestionApi.getQuestion(questionId);
+    selectedResultQuestion.value = response.data.question;
+  } catch (error) {
+    resultErrorMessage.value = error instanceof Error ? error.message : '取得作答結果失敗，請稍後再試。';
+  } finally {
+    resultLoading.value = false;
+  }
+}
+
+function continuePractice() {
+  const target = continueTarget.value;
+
+  if (!target || !validCourseId.value) {
+    return;
+  }
+
+  void router.push({
+    path: `/student/question/${target.question_id}`,
+    query: {
+      courseId: String(courseId.value),
+      scope: target.scope,
+      status: 'all',
+    },
+  });
+}
+
+function getQuestionTypeLabel(type: StudentQuestionType | null | undefined): string {
+  switch (type) {
+    case 'choice':
+      return '選擇題';
+    case 'true_false':
+      return '是非題';
+    case 'fill':
+      return '填空題';
+    case 'debug':
+      return '除錯題';
+    case 'interpret':
+      return '程式解讀';
+    case 'coding':
+      return '程式實作';
+    default:
+      return '題目';
+  }
+}
+
+
+function formatHistoryTime(value: string): string {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+
+  return new Intl.DateTimeFormat('zh-TW', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date);
+}
+
+
+function openLearningHistory() {
+  if (!validCourseId.value) return;
+  void router.push(`/student/course/${courseId.value}/history`);
 }
 
 function goBack() {

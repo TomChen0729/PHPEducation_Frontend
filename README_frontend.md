@@ -3,7 +3,7 @@
 PHPEducation 教學網站前端專案。
 
 本專案使用 **Vue 3 + Quasar + TypeScript** 開發，採前後端分離架構。  
-本 README 依 **2026-11-08 最新前端程式與目前 Backend API** 整理，內容以目前實際存在於前端、且 Backend 已支援的功能為準。
+本 README 依 **2026-12-19 Round 55 最新前端程式與目前 Backend API** 整理，內容以目前實際存在於前端、且 Backend 已支援的功能為準。
 
 ---
 
@@ -202,27 +202,27 @@ password
 
 ---
 
-## 5. 忘記密碼與重設驗證碼（OTP）
+## 5. 忘記密碼與重設密碼連結
 
 登入頁支援學生與教師忘記密碼。
 
-目前流程不是「寄新密碼」、也不是「點信件連結」，而是整合在同一頁：
+目前流程：
 
 ```text
 登入頁「忘記密碼？」
 ↓
-進入 /reset-password（忘記／重設密碼）
+學生輸入學號 / 綁定信箱，教師輸入登入帳號
 ↓
-選擇身分、輸入帳號 →「寄送驗證碼」
+Backend 寄送重設密碼連結到綁定信箱
 ↓
-Backend 寄送 6 碼驗證碼到綁定信箱（信內不附前端網址，避免學校信箱擋 vercel 連結）
+連結 15 分鐘內有效、只能使用一次
 ↓
-同一頁輸入驗證碼與新密碼 →「設定新密碼」
+使用者點信件連結進入 /reset-password
+↓
+設定新密碼
 ↓
 回登入頁重新登入
 ```
-
-若信箱已有驗證碼，可在同一頁直接填寫，不必再分開入口。
 
 相關 API：
 
@@ -232,38 +232,22 @@ POST /auth/teacher/forgot-password
 POST /auth/reset-password
 ```
 
-重設請求 body：
-
-```json
-{
-  "type": "student",
-  "account": "1411131000",
-  "otp": "123456",
-  "new_password": "新密碼",
-  "new_password_confirmation": "新密碼"
-}
-```
-
-教師重設時 `type` 為 `teacher`，`account` 為教師登入帳號。
-
-可選查詢參數（僅方便預填，非必要）：
+重設網址格式：
 
 ```text
-/reset-password?type=student&account=1411131000
-/reset-password?type=teacher&account=teacher@school.edu.tw
+/reset-password?type=student&token=...
+/reset-password?type=teacher&token=...
 ```
 
-`reset-password.vue` 已處理：
+`reset-password.vue` 目前處理：
 
 ```text
-身分切換（學生／教師）
-帳號輸入 + 同頁「寄送驗證碼」
-6 碼驗證碼輸入與格式檢查
+連結參數缺失
 15 分鐘有效提醒
 只能使用一次提醒
 新密碼至少 6 碼
 兩次密碼一致
-Backend 欄位錯誤（account / otp / new_password）
+Backend 欄位錯誤
 重設成功頁面
 回登入頁
 ```
@@ -648,8 +632,10 @@ Chapter、Unit、Knowledge Card 皆採收合式檢視，避免一次展開大量
 知識卡學習狀態
 小試身手進度
 小試身手按鈕
-我已讀完（沒有小試身手題目的卡）
+尚未開放小試身手（該卡尚無可用題目時）
 ```
+
+目前已移除「我已讀完」作為知識卡完成方式。知識卡必須完成小試身手後才會標記完成並解鎖相關正式題目。
 
 ---
 
@@ -657,7 +643,7 @@ Chapter、Unit、Knowledge Card 皆採收合式檢視，避免一次展開大量
 
 教材 Graph 使用 `vis-network`。
 
-目前圖譜改為「依階層逐步深入」，避免整門課所有節點一次出現。
+目前圖譜採「階層式局部顯示」，避免整門課所有節點一次出現。
 
 概念：
 
@@ -672,11 +658,11 @@ Level 3
 Course → Chapter → Selected Unit → Knowledge Cards
 ```
 
-支援：
+目前支援：
 
 ```text
-階層瀏覽
 上一層
+麵包屑導覽
 回最上層
 搜尋整門課節點
 Focus 搜尋結果
@@ -685,6 +671,20 @@ Zoom / Fit
 Knowledge Card 詳細內容
 學生小試身手入口
 ```
+
+圖譜排列已改成固定 hierarchical layout：
+
+```text
+Course
+  ↓
+Chapter
+  ↓
+Unit
+  ↓
+Knowledge Card
+```
+
+重新排列不再重新啟動 physics，因此可避免節點重新排列後飛散。操作提示也已提高字體與對比，方便學生理解圖譜操作。
 
 ---
 
@@ -832,6 +832,15 @@ in_progress
 not_started
 ```
 
+進度視覺目前區分：
+
+```text
+完成       → 綠色
+尚未完成   → 紅色系
+```
+
+包含課程總進度、章節進度與單元進度，使未完成狀態更明顯。
+
 ---
 
 ## 22. 學生－小試身手
@@ -852,7 +861,7 @@ Bloom = B11
 choice / true_false
 ```
 
-每位學生固定抽最多 5 題；不足 5 題就全部出。
+每位學生固定抽最多 5 題；不足 5 題就全部出，順序固定。
 
 目前前端頁面：
 
@@ -862,7 +871,9 @@ choice / true_false
 上一題 / 下一題
 題號可直接切換
 顯示已作答 / 已答對狀態
-答錯仍可重新練習
+每題只能回答一次
+作答後立即顯示正確答案與說明
+重新進入頁面仍保留已作答狀態與 Review
 ```
 
 ### 知識卡完成條件
@@ -871,17 +882,13 @@ choice / true_false
 抽到的題目全部至少作答過一次
 ↓
 完成知識卡
+↓
+解鎖相關正式題目
 ```
 
 不要求全部答對。
 
-### 正確答案規則
-
-目前 **不在小試身手直接顯示正確答案**。
-
-原因是目前 Backend Quiz Submit 不回 `review`，且原始流程允許答錯後重答。
-
-> 本 README 刻意保留目前 Backend 行為，沒有納入未實作的「每題只能答一次 + 立即顯示正確答案」。
+目前已移除「我已讀完」完成知識卡的流程。
 
 ---
 
@@ -948,7 +955,29 @@ choice / true_false
 ```text
 全部
 未作答
-已作答
+答對
+答錯
+```
+
+作答狀態位於進階搜尋外層，點擊後會立即套用篩選。
+
+進階搜尋內包含：
+
+```text
+章節
+單元
+知識卡
+題型
+題目名稱
+套用篩選
+```
+
+階層選單會顯示編號，例如：
+
+```text
+1      第一章 PHP 基礎
+1.1    變數與資料型態
+1.1.1  變數宣告
 ```
 
 ### 階層式篩選行為
@@ -1003,9 +1032,10 @@ Frontend 會：
 顯示鎖頭
 顯示尚未完成的知識卡
 停用開始作答
+提供「前往教材」入口
 ```
 
-學生必須先完成關聯知識卡學習。
+學生可直接跳回對應章節／單元／知識卡完成小試身手，不需要自行尋找教材。
 
 ---
 
@@ -1062,8 +1092,10 @@ Dialog 顯示：
 我的答案
 正確答案
 答案說明
-SOLO / 系統判定資訊
+系統判定資訊
 ```
+
+學生端不顯示 Bloom 代碼；Bloom 僅保留在教師出題、教師覆核與教師統計等教師端功能。
 
 Coding 題在教師尚未批改前不顯示參考答案；批改完成後才依 Backend 回傳顯示。
 
@@ -1071,12 +1103,45 @@ Coding 題在教師尚未批改前不顯示參考答案；批改完成後才依 
 
 ```text
 practice → 正式題目，只能答一次，可有 review
-quiz     → 小試身手，目前可重答，不直接回 review
+quiz     → 小試身手，每題只能答一次，作答後立即回 review
 ```
 
 ---
 
-## 30. 教師－數據統計
+## 30. 學生－繼續上次練習與作答歷程
+
+題目練習列表會使用 Backend 回傳的 `continue` 顯示：
+
+```text
+繼續上次練習
+下一題：If 條件判斷
+[繼續練習 →]
+```
+
+點擊後直接進入 Backend 判斷的下一題。
+
+另外學生端已加入「作答歷程」Dialog，使用：
+
+```text
+GET /student/courses/{courseId}/question-records
+GET /student/question-records/{recordId}
+```
+
+作答歷程顯示：
+
+```text
+固定題目識別碼（Q{id}）
+題目名稱
+題型
+作答時間
+答對 / 答錯 / 待批改
+```
+
+學生端作答歷程不顯示 Bloom。
+
+---
+
+## 31. 教師－數據統計
 
 單一課程工作區已加入：
 
@@ -1113,7 +1178,7 @@ GET /teacher/courses/{courseId}/stats/student-solo
 
 ---
 
-## 31. 教師－教材 Bloom 統計
+## 32. 教師－教材 Bloom 統計
 
 教材統計可切換：
 
@@ -1137,7 +1202,7 @@ Draft / Published 狀態
 
 ---
 
-## 32. 教師－教材 SOLO 統計
+## 33. 教師－教材 SOLO 統計
 
 SOLO 統計欄位：
 
@@ -1160,7 +1225,7 @@ S5
 
 ---
 
-## 33. 教師－學生作答 SOLO 統計
+## 34. 教師－學生作答 SOLO 統計
 
 學生作答統計提供：
 
@@ -1190,7 +1255,7 @@ GET /teacher/courses/{courseId}/stats/student-solo?student_id={id}
 
 ---
 
-## 34. CodeMirror 共用元件
+## 35. CodeMirror 共用元件
 
 目前兩個共用元件：
 
@@ -1216,7 +1281,7 @@ Coding 題 reference_answer
 
 ---
 
-## 35. 已串接主要 API
+## 36. 已串接主要 API
 
 ### Authentication
 
@@ -1340,7 +1405,7 @@ GET  /student/courses/{courseId}/learning-progress
 GET  /student/courses/{courseId}/learning-analytics
 GET  /student/courses/{courseId}/knowledge-cards/{cardId}/quiz
 POST /student/courses/{courseId}/knowledge-cards/{cardId}/quiz/questions/{questionId}
-POST /student/courses/{courseId}/knowledge-cards/{cardId}/read
+POST /student/courses/{courseId}/knowledge-cards/{cardId}/read  # 路由仍存在，但目前不作為完成方式
 ```
 
 ### Student Question
@@ -1355,7 +1420,7 @@ GET  /student/question-records/{recordId}
 
 ---
 
-## 36. CSS / SCSS 架構
+## 37. CSS / SCSS 架構
 
 主要樣式：
 
@@ -1388,7 +1453,7 @@ Student → Teal / Green
 
 ---
 
-## 37. RWD
+## 38. RWD
 
 主要頁面與元件針對：
 
@@ -1421,7 +1486,7 @@ CodeMirror
 
 ---
 
-## 38. 已完成功能摘要
+## 39. 已完成功能摘要
 
 | 功能                                                          | 狀態 |
 | ------------------------------------------------------------- | ---: |
@@ -1446,14 +1511,24 @@ CodeMirror
 | Material Image Fixed Display Area                             |   ✅ |
 | Material Tree Collapsible Hierarchy                           |   ✅ |
 | Hierarchical Partial Graph                                    |   ✅ |
+| Graph Breadcrumb / Previous Level                              |   ✅ |
+| Graph Fixed Hierarchical Layout                                |   ✅ |
 | Student Learning Progress                                     |   ✅ |
+| Unfinished Progress Red Highlight                              |   ✅ |
 | Knowledge Card 小試身手                                       |   ✅ |
-| 小試身手答錯可重答                                            |   ✅ |
+| Remove 「我已讀完」 Completion Path                            |   ✅ |
+| 小試身手每題只能答一次                                        |   ✅ |
+| 小試身手作答後顯示正確答案與說明                              |   ✅ |
 | 小試身手燈泡 Knowledge Card Dialog                            |   ✅ |
 | Teacher Question CRUD                                         |   ✅ |
 | B11 Frontend Single-card Restriction                          |   ✅ |
 | Formal Practice Scope Cards                                   |   ✅ |
 | Hierarchical Question Filters                                 |   ✅ |
+| Question Filter Status: all / unanswered / correct / wrong      |   ✅ |
+| Hierarchical Filter Numbering 1 / 1.1 / 1.1.1                  |   ✅ |
+| Student Continue Practice                                      |   ✅ |
+| Student Answer History                                         |   ✅ |
+| Student Bloom Hidden                                           |   ✅ |
 | Question Advanced Search Collapsible Panel                     |   ✅ |
 | Answer Status Kept Outside Advanced Search                     |   ✅ |
 | Unit / Card Filter Visible but Disabled Until Parent Selected |   ✅ |
@@ -1470,7 +1545,7 @@ CodeMirror
 
 ---
 
-## 39. 核心流程
+## 40. 核心流程
 
 ### 教材學習
 
@@ -1500,7 +1575,9 @@ Backend 固定抽最多 5 題
 ↓
 學生逐題作答
 ↓
-答錯可重新練習
+每題只能回答一次
+↓
+作答後立即顯示正確答案與說明
 ↓
 全部題目至少作答一次
 ↓
@@ -1541,7 +1618,7 @@ Knowledge Card Completed
 
 ---
 
-## 40. 開發原則
+## 41. 開發原則
 
 ```text
 API 集中於 src/api
@@ -1565,33 +1642,53 @@ Backend Response 與 View Model 分離
 
 ---
 
-## 41. 目前需注意事項
+## 42. 目前需注意事項
 
-1. **小試身手仍依目前 Backend 行為**：答錯可重答，Quiz Submit 不直接提供正確答案 Review。
+1. **小試身手目前每題只能回答一次**，作答後 Backend 會回傳 Review；Frontend 不再提供重答。
 2. **正式題目與小試身手不可混用狀態邏輯**：`practice` 與 `quiz` 是不同流程。
-3. **B11 單一知識卡目前是 Frontend 強制 UX 規則**，Backend 小試身手真正判定仍同時要求 Choice / True False。
-4. **學生名冊部分舊 UI 文案可能仍有「帳密寄給老師」的歷史描述**，若 Backend 已改為直接通知學生，前端提示文字仍需同步清理。
-5. 教師統計資料直接使用 Backend Stats API，不應由 Frontend 抓全部題目 / 作答後自行重算。
-6. **學生登入權限目前只有手動開關**：Frontend 不自行用 Timer 模擬排程；若要指定日期時間自動開放 / 關閉，需 Backend 增加時段欄位並由伺服器時間判斷。
+3. **學生端不顯示 Bloom**；Bloom 僅保留於教師出題、覆核與統計。
+4. **知識卡不再以「我已讀完」完成**；必須完成小試身手後才會標記完成並解鎖正式題目。
+5. **B11 單一知識卡目前是 Frontend 強制 UX 規則**，Backend 小試身手真正判定同時要求 Choice / True False。
+6. 教師統計資料直接使用 Backend Stats API，不應由 Frontend 抓全部題目 / 作答後自行重算。
+7. **學生登入權限目前只有手動開關**；若未來要指定日期時間自動開放 / 關閉，仍需 Backend 增加排程欄位與伺服器端判斷。
 
 ---
 
-## 42. 目前版本重點
+## 43. 目前版本重點
 
-截至 2026-10-20，近期主要完成：
+截至 2026-12-19 Round 55，近期主要完成：
 
 ```text
-忘記密碼改為 Email OTP 驗證碼 + /reset-password（帳號／OTP／新密碼）
+忘記密碼 Email Reset Link + /reset-password
 教材匯入三模式 + Preview
-教材圖片固定顯示尺寸
+教材圖片固定顯示尺寸 + 點擊放大
 Tree 知識卡收合
 Graph 階層式局部顯示
+Graph 上一層 + 麵包屑
+Graph 固定 hierarchical layout
+Graph 重新排列不再啟動 physics
+Graph 操作引導字體與對比加強
 學生學習進度
+未完成進度紅色強調
 Knowledge Card 小試身手
+移除「我已讀完」完成流程
+小試身手每題只能答一次
+小試身手作答後立即顯示正確答案與說明
 小試身手燈泡完整 Knowledge Card Dialog
 正式題目四種練習範圍
+作答篩選：全部 / 未作答 / 答對 / 答錯
+題目作答狀態點擊即套用
+進階搜尋收合
 章節 / 單元 / 知識卡階層篩選
-未選上層時下層 Select 顯示但 Disabled
+階層編號 1 / 1.1 / 1.1.1
+篩選條件保留於 URL Query
+正式題目送出前確認
+正式題目第 X / Y 題進度
+固定題目識別碼 Q{id}
+未解鎖題目可直接前往對應教材
+學生端 Bloom 隱藏
+學生「繼續上次練習」
+學生「作答歷程」
 正式題目右上角燈泡完整 Knowledge Card Dialog
 B11 前端限定單一 Knowledge Card
 教師 Bloom / SOLO / 學生 SOLO 數據統計

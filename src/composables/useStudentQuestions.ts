@@ -6,6 +6,7 @@ import { studentQuestionApi } from '../api/student-question.api';
 
 import type {
   StudentQuestion,
+  StudentQuestionContinueTarget,
   StudentQuestionFilters,
   StudentQuestionRecord,
   StudentQuestionStructureChapter,
@@ -17,6 +18,8 @@ export function useStudentQuestions() {
   const questions = ref<StudentQuestion[]>([]);
   const questionStructure = ref<StudentQuestionStructureChapter[]>([]);
   const questionMeta = ref<{ total?: number } | null>(null);
+  const continueTarget = ref<StudentQuestionContinueTarget | null>(null);
+  const historyRecords = ref<StudentQuestionRecord[]>([]);
 
   const selectedQuestion = ref<StudentQuestion | null>(null);
   const selectedRecord = ref<StudentQuestionRecord | null>(null);
@@ -25,8 +28,10 @@ export function useStudentQuestions() {
   const loading = ref(false);
   const questionLoading = ref(false);
   const submitLoading = ref(false);
+  const historyLoading = ref(false);
 
   const errorMessage = ref('');
+  const historyErrorMessage = ref('');
 
   const isEmpty = computed(() => !loading.value && questions.value.length === 0);
   const questionCount = computed(() => questionMeta.value?.total ?? questions.value.length);
@@ -42,12 +47,14 @@ export function useStudentQuestions() {
       questions.value = response.data.questions ?? [];
       questionStructure.value = response.data.chapters ?? [];
       questionMeta.value = response.data.meta ?? null;
+      continueTarget.value = response.data.continue ?? null;
 
       return questions.value;
     } catch (error) {
       questions.value = [];
       questionStructure.value = [];
       questionMeta.value = null;
+      continueTarget.value = null;
       errorMessage.value = getErrorMessage(error, '取得題目失敗，請稍後再試。');
 
       return null;
@@ -126,6 +133,23 @@ export function useStudentQuestions() {
     }
   }
 
+  async function loadQuestionHistory(courseId: number) {
+    historyLoading.value = true;
+    historyErrorMessage.value = '';
+
+    try {
+      const response = await studentQuestionApi.getQuestionRecords(courseId);
+      historyRecords.value = response.data.records ?? [];
+      return historyRecords.value;
+    } catch (error) {
+      historyRecords.value = [];
+      historyErrorMessage.value = getErrorMessage(error, '取得作答歷程失敗，請稍後再試。');
+      return null;
+    } finally {
+      historyLoading.value = false;
+    }
+  }
+
   function selectQuestion(question: StudentQuestion) {
     selectedQuestion.value = question;
     selectedRecord.value = null;
@@ -188,19 +212,24 @@ export function useStudentQuestions() {
     questions,
     questionStructure,
     questionMeta,
+    continueTarget,
+    historyRecords,
     selectedQuestion,
     selectedRecord,
     submitResult,
     loading,
     questionLoading,
     submitLoading,
+    historyLoading,
     errorMessage,
+    historyErrorMessage,
     isEmpty,
     questionCount,
     hasSubmitResult,
     loadQuestions,
     loadQuestion,
     submitAnswer,
+    loadQuestionHistory,
     selectQuestion,
     clearSelectedQuestion,
     clearSubmitResult,

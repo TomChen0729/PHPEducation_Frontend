@@ -34,7 +34,7 @@
   &__list-header,
   &__item {
     display: grid;
-    grid-template-columns: 72px minmax(240px, 1fr) 112px 166px 112px 132px;
+    grid-template-columns: 72px minmax(240px, 1fr) 112px 112px 210px;
     align-items: center;
     column-gap: 8px;
   }
@@ -75,7 +75,6 @@
 
   &__col-number,
   &__col-type,
-  &__col-bloom,
   &__col-attempt,
   &__col-action {
     justify-content: center;
@@ -144,8 +143,17 @@
     display: none;
   }
 
+  &__action-stack {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+  }
+
   &__col-action .q-btn {
-    min-width: 112px;
+    min-width: 96px;
   }
 }
 
@@ -153,11 +161,11 @@
   .student-question-list {
     &__list-header,
     &__item {
-      grid-template-columns: 62px minmax(200px, 1fr) 104px 150px 104px 116px;
+      grid-template-columns: 62px minmax(200px, 1fr) 104px 104px 190px;
     }
 
     &__col-action .q-btn {
-      min-width: 102px;
+      min-width: 90px;
     }
   }
 }
@@ -192,7 +200,6 @@
     }
 
     &__col-type,
-    &__col-bloom,
     &__col-attempt {
       display: none;
     }
@@ -207,6 +214,12 @@
 
     &__question-context {
       margin-top: 6px;
+    }
+
+    &__action-stack {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
     }
 
     &__col-action .q-btn {

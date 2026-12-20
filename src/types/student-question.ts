@@ -9,7 +9,7 @@ export type StudentQuestionType =
 
 export type StudentPracticeScope = 'card' | 'unit' | 'chapter' | 'course';
 
-export type StudentQuestionStatusFilter = 'all' | 'answered' | 'unanswered';
+export type StudentQuestionStatusFilter = 'all' | 'unanswered' | 'correct' | 'wrong';
 
 export interface StudentQuestionOption {
   id: number;
@@ -67,7 +67,6 @@ export interface StudentQuestion {
 
   /* 列表 API 不回題目全文，單題 API 才會回。 */
   question_content?: string;
-  bloom_id?: string | null;
   description?: string | null;
 
   knowledge_card_ids?: number[];
@@ -125,9 +124,16 @@ export interface StudentQuestionFilters {
   per_page?: number | null;
 }
 
+export interface StudentQuestionContinueTarget {
+  question_id: number;
+  title: string;
+  scope: StudentPracticeScope;
+}
+
 export interface StudentQuestionListResponse {
   questions: StudentQuestion[];
   chapters: StudentQuestionStructureChapter[];
+  continue: StudentQuestionContinueTarget | null;
   meta?: StudentQuestionListMeta;
 }
 
@@ -182,10 +188,12 @@ export interface StudentQuestionRecord {
   needs_teacher_review?: boolean;
   subs?: StudentQuestionRecordSub[];
   solo?: number | null;
-  bloom_id?: string | null;
-  question_bloom_id?: string | null;
   created_at?: string;
   updated_at?: string;
+}
+
+export interface StudentQuestionRecordListResponse {
+  records: StudentQuestionRecord[];
 }
 
 export interface StudentQuestionRecordResponse {

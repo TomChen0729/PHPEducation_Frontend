@@ -29,14 +29,24 @@
             </span>
           </div>
 
-          <q-btn
-            unelevated
-            color="teal"
-            icon="quiz"
-            label="題目練習"
-            no-caps
-            :to="`/student/course/${courseId}/questions`"
-          />
+          <div class="student-material-page__course-actions">
+            <q-btn
+              outline
+              color="teal-8"
+              icon="history_edu"
+              label="學習歷程"
+              no-caps
+              :to="`/student/course/${courseId}/history`"
+            />
+            <q-btn
+              unelevated
+              color="teal"
+              icon="quiz"
+              label="題目練習"
+              no-caps
+              :to="`/student/course/${courseId}/questions`"
+            />
+          </div>
         </div>
       </div>
     </div>
@@ -82,8 +92,8 @@
         <q-linear-progress
           rounded
           size="10px"
-          color="teal"
-          track-color="teal-1"
+          :color="learningProgressBarColor"
+          :track-color="learningProgressTrackColor"
           :value="progressPercent / 100"
           class="student-material-page__learning-bar"
         />
@@ -98,11 +108,11 @@
               <div class="student-material-page__learning-status-label">
                 <span>已完成</span>
                 <q-btn flat dense round size="xs" icon="help_outline" aria-label="已完成狀態說明">
-                  <q-tooltip>已完成知識卡閱讀，或完成該卡所需的測驗。</q-tooltip>
+                  <q-tooltip>已完成該知識卡的小試身手。</q-tooltip>
                   <q-menu anchor="top middle" self="bottom middle" :offset="[0, 8]">
                     <q-card class="student-material-page__status-help-popup">
                       <q-card-section>
-                        已完成知識卡閱讀，或完成該卡所需的測驗。
+                        已完成該知識卡的小試身手。
                       </q-card-section>
                     </q-card>
                   </q-menu>
@@ -160,10 +170,10 @@
               <div class="student-material-page__learning-status-label">
                 <span>未開始</span>
                 <q-btn flat dense round size="xs" icon="help_outline" aria-label="未開始狀態說明">
-                  <q-tooltip>尚未完成閱讀，也尚未開始作答測驗。</q-tooltip>
+                  <q-tooltip>尚未完成小試身手，也尚未開始作答。</q-tooltip>
                   <q-menu anchor="top middle" self="bottom middle" :offset="[0, 8]">
                     <q-card class="student-material-page__status-help-popup">
-                      <q-card-section>尚未完成閱讀，也尚未開始作答測驗。</q-card-section>
+                      <q-card-section>尚未完成小試身手，也尚未開始作答。</q-card-section>
                     </q-card>
                   </q-menu>
                 </q-btn>
@@ -281,12 +291,10 @@
         <MaterialTreeViewer
           :tree="displayTree"
           theme="student"
-          :actions-disabled="readingCardId !== null"
           :focus-card-id="focusedKnowledgeCardId"
           show-chapter-graph-button
           show-unit-graph-button
           @quiz-card="handleQuizCard"
-          @read-card="handleReadCard"
           @view-chapter-graph="handleViewChapterGraph"
           @view-unit-graph="handleViewUnitGraph"
         />
@@ -298,7 +306,6 @@
           theme="student"
           @view-card="handleViewCard"
           @quiz-card="handleQuizCard"
-          @read-card="handleReadCard"
         />
       </q-card-section>
     </q-card>
@@ -335,7 +342,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 
-import { Dialog, Notify } from 'quasar';
 import { useRoute, useRouter } from 'vue-router';
 
 import MaterialTreeViewer from '../../../../components/material/MaterialTreeViewer.vue';
@@ -399,14 +405,20 @@ const {
 const {
   progress: learningProgress,
   loading: progressLoading,
-  readingCardId,
   errorMessage: progressErrorMessage,
   progressPercent,
   cardProgressMap,
   fetchProgress,
-  markCardRead,
   clearProgress,
 } = useStudentLearningProgress();
+
+const learningProgressBarColor = computed(() =>
+  progressPercent.value >= 100 ? 'teal' : 'red-5',
+);
+
+const learningProgressTrackColor = computed(() =>
+  progressPercent.value >= 100 ? 'teal-1' : 'red-1',
+);
 
 const course = computed(() => {
   if (courseId.value === null) {
@@ -602,54 +614,6 @@ function handleQuizCard(
   }
 
   void router.push(`/student/course/${courseId.value}/knowledge-card/${card.id}/quiz`);
-}
-
-function handleReadCard(
-  _chapter: MaterialChapterNode,
-  _unit: MaterialUnitNode,
-  card: MaterialKnowledgeCardNode,
-) {
-  if (courseId.value === null || card.completed || card.has_quiz) {
-    return;
-  }
-
-  Dialog.create({
-    title: '完成知識卡',
-    message: `確認已閱讀完成「${card.title}」嗎？`,
-    ok: {
-      label: '我已讀完',
-      color: 'teal',
-      unelevated: true,
-    },
-    cancel: {
-      label: '取消',
-      flat: true,
-    },
-    persistent: true,
-  }).onOk(() => {
-    void completeReadCard(card.id);
-  });
-}
-
-async function completeReadCard(cardId: number) {
-  if (courseId.value === null) {
-    return;
-  }
-
-  const success = await markCardRead(courseId.value, cardId);
-
-  if (!success) {
-    Notify.create({
-      type: 'negative',
-      message: progressErrorMessage.value || '更新知識卡進度失敗',
-    });
-    return;
-  }
-
-  Notify.create({
-    type: 'positive',
-    message: '知識卡已完成',
-  });
 }
 
 function continueLastActivity() {

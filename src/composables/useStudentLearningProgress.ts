@@ -12,7 +12,6 @@ import type {
 export function useStudentLearningProgress() {
   const progress = ref<StudentLearningProgress>();
   const loading = ref(false);
-  const readingCardId = ref<number | null>(null);
   const errorMessage = ref('');
 
   const progressPercent = computed(() => {
@@ -56,40 +55,18 @@ export function useStudentLearningProgress() {
     }
   }
 
-  async function markCardRead(courseId: number, cardId: number): Promise<boolean> {
-    readingCardId.value = cardId;
-    errorMessage.value = '';
-
-    try {
-      await studentLearningApi.markKnowledgeCardRead(courseId, cardId);
-
-      const response = await studentLearningApi.getProgress(courseId);
-      progress.value = response.data.progress;
-
-      return true;
-    } catch (error: unknown) {
-      errorMessage.value = getApiErrorMessage(error, '知識卡完成狀態更新失敗');
-      return false;
-    } finally {
-      readingCardId.value = null;
-    }
-  }
-
   function clearProgress() {
     progress.value = undefined;
-    readingCardId.value = null;
     errorMessage.value = '';
   }
 
   return {
     progress,
     loading,
-    readingCardId,
     errorMessage,
     progressPercent,
     cardProgressMap,
     fetchProgress,
-    markCardRead,
     clearProgress,
   };
 }

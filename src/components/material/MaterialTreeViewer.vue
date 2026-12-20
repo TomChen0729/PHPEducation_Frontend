@@ -74,8 +74,8 @@
                 <q-linear-progress
                   rounded
                   size="6px"
-                  color="teal"
-                  track-color="teal-1"
+                  :color="levelProgressColor(chapterCompletionRatio(chapter))"
+                  :track-color="levelProgressTrackColor(chapterCompletionRatio(chapter))"
                   :value="chapterCompletionRatio(chapter)"
                   class="material-tree-viewer__level-progress-bar"
                 />
@@ -180,8 +180,8 @@
                     <q-linear-progress
                       rounded
                       size="6px"
-                      color="teal"
-                      track-color="teal-1"
+                      :color="levelProgressColor(unitCompletionRatio(unit))"
+                      :track-color="levelProgressTrackColor(unitCompletionRatio(unit))"
                       :value="unitCompletionRatio(unit)"
                       class="material-tree-viewer__level-progress-bar"
                     />
@@ -314,16 +314,12 @@
                           @click.stop="emit('quiz-card', chapter, unit, card)"
                         />
 
-                        <q-btn
+                        <q-badge
                           v-else-if="!card.completed"
                           outline
-                          dense
-                          no-caps
-                          color="teal"
-                          icon="done_all"
-                          label="我已讀完"
-                          :disable="actionsDisabled"
-                          @click.stop="emit('read-card', chapter, unit, card)"
+                          color="grey-6"
+                          label="尚未開放小試身手"
+                          class="material-tree-viewer__quiz-unavailable"
                         />
                       </div>
                     </q-item-section>
@@ -490,12 +486,6 @@ const emit = defineEmits<{
     card: MaterialKnowledgeCardNode,
   ];
 
-  'read-card': [
-    chapter: MaterialChapterNode,
-    unit: MaterialUnitNode,
-    card: MaterialKnowledgeCardNode,
-  ];
-
   'view-chapter-graph': [chapter: MaterialChapterNode];
 
   'view-unit-graph': [
@@ -640,6 +630,14 @@ function chapterCompletedCount(chapter: MaterialChapterNode): number {
   return chapter.units.reduce((total, unit) => total + unitCompletedCount(unit), 0);
 }
 
+
+function levelProgressColor(ratio: number): string {
+  return ratio >= 1 ? 'teal' : 'red-5';
+}
+
+function levelProgressTrackColor(ratio: number): string {
+  return ratio >= 1 ? 'teal-1' : 'red-1';
+}
 function chapterCompletionRatio(chapter: MaterialChapterNode): number {
   const total = chapterCardCount(chapter);
 

@@ -399,7 +399,7 @@
     }
 
     &--not-started .q-icon {
-      color: #90a4ae;
+      color: #e57373;
     }
   }
 
@@ -472,4 +472,11 @@
       }
     }
   }
+}
+
+.student-material-page__course-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }

@@ -85,6 +85,40 @@
       </q-list>
     </div>
 
+    <div v-if="graphNavigationItems.length > 0" class="material-graph-viewer__navigation">
+      <q-btn
+        flat
+        dense
+        icon="arrow_back"
+        label="上一層"
+        no-caps
+        :disable="!canGoGraphBack"
+        @click="goGraphBack"
+      />
+
+      <div class="material-graph-viewer__breadcrumbs" aria-label="教材圖譜導覽路徑">
+        <template v-for="(item, index) in graphNavigationItems" :key="item.id">
+          <button
+            type="button"
+            class="material-graph-viewer__breadcrumb-button"
+            :class="{
+              'material-graph-viewer__breadcrumb-button--current':
+                index === graphNavigationItems.length - 1,
+            }"
+            @click="navigateGraphNode(item.id)"
+          >
+            {{ item.label }}
+          </button>
+          <q-icon
+            v-if="index < graphNavigationItems.length - 1"
+            name="chevron_right"
+            size="17px"
+            class="material-graph-viewer__breadcrumb-separator"
+          />
+        </template>
+      </div>
+    </div>
+
     <!-- Legend -->
     <div class="material-graph-viewer__legend">
       <div class="material-graph-viewer__legend-item">
@@ -134,7 +168,10 @@
 
     <div class="material-graph-viewer__interaction-hint">
       <q-icon name="ads_click" />
-      <span>點選節點只顯示該節點與下一層子節點，父節點和其他分支會收合；再次點選可收合。「▶」表示尚有下層可展開，「▼」表示下層已展開。</span>
+      <span
+        ><strong>操作提示：</strong
+        >點擊節點可往下一層瀏覽；上方「上一層」與麵包屑可返回。畫布可拖曳、滾輪可縮放，「重新排列」會恢復固定階層位置。</span
+      >
     </div>
 
     <!-- Graph -->
@@ -186,7 +223,9 @@
             />
 
             <q-btn
-              v-if="theme === 'student' && selectedMeta.kind === 'card' && selectedMeta.card?.has_quiz"
+              v-if="
+                theme === 'student' && selectedMeta.kind === 'card' && selectedMeta.card?.has_quiz
+              "
               unelevated
               color="teal"
               icon="bolt"
@@ -195,14 +234,16 @@
               @click="quizSelectedCard"
             />
 
-            <q-btn
-              v-else-if="theme === 'student' && selectedMeta.kind === 'card' && selectedMeta.card && !selectedMeta.card.completed"
+            <q-badge
+              v-else-if="
+                theme === 'student' &&
+                selectedMeta.kind === 'card' &&
+                selectedMeta.card &&
+                !selectedMeta.card.completed
+              "
               outline
-              color="teal"
-              icon="done_all"
-              label="我已讀完"
-              no-caps
-              @click="readSelectedCard"
+              color="grey-6"
+              label="尚未開放小試身手"
             />
 
             <q-btn
@@ -397,17 +438,13 @@ const emit = defineEmits<{
     unit: MaterialUnitNode,
     card: MaterialKnowledgeCardNode,
   ];
-
-  'read-card': [
-    chapter: MaterialChapterNode,
-    unit: MaterialUnitNode,
-    card: MaterialKnowledgeCardNode,
-  ];
 }>();
 
 const networkContainer = ref<HTMLDivElement | null>(null);
 
 const selectedNodeId = ref<string | null>(null);
+
+const activeGraphNodeId = ref<string | null>(null);
 
 const searchText = ref('');
 
@@ -435,6 +472,8 @@ const detailLayoutStyle = computed<Record<string, string>>(() => {
 });
 
 let network: Network | null = null;
+let graphNodes: DataSet<Node> | null = null;
+let graphEdges: DataSet<Edge> | null = null;
 
 const nodeMeta = new Map<string, GraphNodeMeta>();
 
@@ -454,11 +493,11 @@ const themeClass = computed(() =>
  * keyword   #B87070
  */
 const levelColors = {
-  topic: '#FFD306',
+  topic: '#00796B',
 
-  chapter: '#9999CC',
+  chapter: '#E3F2FD',
 
-  unit: '#6FB7B7',
+  unit: '#E0F2F1',
 };
 
 const selectedMeta = computed(() => {
@@ -468,6 +507,46 @@ const selectedMeta = computed(() => {
 
   return nodeMeta.get(selectedNodeId.value) ?? null;
 });
+
+const graphNavigationItems = computed(() => {
+  const activeId = activeGraphNodeId.value;
+  const tree = props.tree;
+
+  if (!activeId || !tree) return [];
+
+  const meta = nodeMeta.get(activeId);
+  if (!meta) return [];
+
+  const items: Array<{ id: string; label: string }> = [
+    { id: `topic:${tree.id}`, label: tree.name },
+  ];
+
+  if (meta.kind === 'topic') return items;
+
+  if (meta.chapter) {
+    const chapterMeta = nodeMeta.get(`chapter:${meta.chapter.id}`);
+    items.push({
+      id: `chapter:${meta.chapter.id}`,
+      label: `${chapterMeta?.number ? `${chapterMeta.number} ` : ''}${meta.chapter.name}`,
+    });
+  }
+
+  if ((meta.kind === 'unit' || meta.kind === 'card') && meta.unit) {
+    const unitMeta = nodeMeta.get(`unit:${meta.unit.id}`);
+    items.push({
+      id: `unit:${meta.unit.id}`,
+      label: `${unitMeta?.number ? `${unitMeta.number} ` : ''}${meta.unit.name}`,
+    });
+  }
+
+  if (meta.kind === 'card' && meta.card) {
+    items.push({ id: `card:${meta.card.id}`, label: meta.card.title });
+  }
+
+  return items;
+});
+
+const canGoGraphBack = computed(() => graphNavigationItems.value.length > 1);
 
 const selectedKindLabel = computed(() => {
   const kind = selectedMeta.value?.kind;
@@ -541,6 +620,7 @@ watch(
 
   () => {
     selectedNodeId.value = null;
+    activeGraphNodeId.value = null;
 
     void rebuildGraph();
   },
@@ -570,27 +650,50 @@ async function rebuildGraph() {
   const { nodes, edges } = buildGraphData(props.tree);
 
   const nodeData = new DataSet<Node>(nodes);
-
   const edgeData = new DataSet<Edge>(edges);
+  graphNodes = nodeData;
+  graphEdges = edgeData;
 
+  const topicId = `topic:${props.tree.id}`;
+  const contextId =
+    activeGraphNodeId.value && nodeMeta.has(activeGraphNodeId.value)
+      ? activeGraphNodeId.value
+      : topicId;
+  activeGraphNodeId.value = contextId;
+  applyGraphVisibility(contextId, nodeData, edgeData);
   updateNodeExpansionIndicators(nodeData, edgeData);
 
   const options: Options = {
     autoResize: true,
 
     layout: {
-      improvedLayout: true,
+      hierarchical: {
+        enabled: true,
+        direction: 'UD',
+        sortMethod: 'directed',
+        levelSeparation: 145,
+        nodeSpacing: 25,
+        treeSpacing: 50,
+        blockShifting: true,
+        edgeMinimization: true,
+        parentCentralization: true,
+        shakeTowards: 'roots',
+      },
     },
 
     nodes: {
       borderWidth: 2,
 
+      shapeProperties: {
+        borderRadius: 14,
+      },
+
       borderWidthSelected: 4,
 
       font: {
-        color: '#37474f',
+        color: '#263238',
 
-        size: 14,
+        size: 15,
 
         face: 'Arial',
       },
@@ -609,10 +712,10 @@ async function rebuildGraph() {
     },
 
     edges: {
-      width: 1.4,
+      width: 1.8,
 
       color: {
-        color: '#c2ccd3',
+        color: '#b0bec5',
 
         highlight: '#78909c',
 
@@ -623,23 +726,22 @@ async function rebuildGraph() {
         to: {
           enabled: true,
 
-          scaleFactor: 0.45,
+          scaleFactor: 0.35,
         },
       },
 
       smooth: {
         enabled: true,
-
-        type: 'dynamic',
-
-        roundness: 0.25,
+        type: 'cubicBezier',
+        forceDirection: 'vertical',
+        roundness: 0.35,
       },
     },
 
     interaction: {
       hover: true,
 
-      dragNodes: true,
+      dragNodes: false,
 
       dragView: true,
 
@@ -653,22 +755,7 @@ async function rebuildGraph() {
     },
 
     physics: {
-      enabled: true,
-
-      barnesHut: {
-        gravitationalConstant: -3800,
-        centralGravity: 0.28,
-        springLength: 100,
-        springConstant: 0.045,
-        damping: 0.2,
-        avoidOverlap: 0.65,
-      },
-
-      stabilization: {
-        enabled: true,
-        iterations: 350,
-        updateInterval: 25,
-      },
+      enabled: false,
     },
   };
 
@@ -692,37 +779,40 @@ async function rebuildGraph() {
     }
 
     const nodeId = String(id);
-    const isRepeatedClick = selectedNodeId.value === nodeId;
-
-    selectedNodeId.value = nodeId;
-    toggleNodeExpansion(nodeId, nodeData, edgeData, isRepeatedClick);
+    navigateGraphNode(nodeId);
   });
 
-  network.once('stabilizationIterationsDone', () => {
-    network?.setOptions({
-      physics: false,
-    });
+  if (selectedNodeId.value && nodeMeta.has(selectedNodeId.value)) {
+    network.selectNodes([selectedNodeId.value]);
+  }
 
-    fitGraph();
-  });
+  fitGraph();
 }
 
-function toggleNodeExpansion(
-  nodeId: string,
-  nodes: DataSet<Node>,
-  edges: DataSet<Edge>,
-  isRepeatedClick: boolean,
-): void {
-  const visibleIds = new Set([nodeId]);
-  const childIds = edges
-    .get({ filter: (edge) => String(edge.from) === nodeId })
-    .map((edge) => String(edge.to));
-  const shouldCollapse =
-    isRepeatedClick && childIds.some((id) => nodes.get(id)?.hidden !== true);
+function graphContextIds(nodeId: string, edges: DataSet<Edge>): Set<string> {
+  const visibleIds = new Set<string>();
+  const tree = props.tree;
+  const meta = nodeMeta.get(nodeId);
 
-  if (!shouldCollapse) {
-    childIds.forEach((id) => visibleIds.add(id));
+  if (!tree || !meta) return visibleIds;
+
+  visibleIds.add(`topic:${tree.id}`);
+
+  if (meta.chapter) visibleIds.add(`chapter:${meta.chapter.id}`);
+  if (meta.unit) visibleIds.add(`unit:${meta.unit.id}`);
+  visibleIds.add(nodeId);
+
+  if (meta.kind !== 'card') {
+    edges
+      .get({ filter: (edge) => String(edge.from) === nodeId })
+      .forEach((edge) => visibleIds.add(String(edge.to)));
   }
+
+  return visibleIds;
+}
+
+function applyGraphVisibility(nodeId: string, nodes: DataSet<Node>, edges: DataSet<Edge>): void {
+  const visibleIds = graphContextIds(nodeId, edges);
 
   nodes.update(
     nodes.getIds().map((id) => ({
@@ -730,10 +820,24 @@ function toggleNodeExpansion(
       hidden: !visibleIds.has(String(id)),
     })),
   );
+}
 
-  updateNodeExpansionIndicators(nodes, edges);
+function navigateGraphNode(nodeId: string): void {
+  if (!graphNodes || !graphEdges || !network || !nodeMeta.has(nodeId)) return;
 
+  activeGraphNodeId.value = nodeId;
+  selectedNodeId.value = nodeId;
+  applyGraphVisibility(nodeId, graphNodes, graphEdges);
+  updateNodeExpansionIndicators(graphNodes, graphEdges);
+  network.selectNodes([nodeId]);
   fitGraph();
+}
+
+function goGraphBack(): void {
+  const items = graphNavigationItems.value;
+  if (items.length <= 1) return;
+  const parent = items[items.length - 2];
+  if (parent) navigateGraphNode(parent.id);
 }
 
 function updateNodeExpansionIndicators(nodes: DataSet<Node>, edges: DataSet<Edge>): void {
@@ -754,7 +858,7 @@ function updateNodeExpansionIndicators(nodes: DataSet<Node>, edges: DataSet<Edge
       const child = nodeItems.find((item) => String(item.id) === childId);
       return child?.hidden !== true;
     });
-    const marker = expanded ? '▼' : '▶';
+    const marker = expanded ? '−' : '+';
     let label = shortenLabel(meta.title, 22);
 
     if (meta.kind === 'chapter') {
@@ -765,7 +869,7 @@ function updateNodeExpansionIndicators(nodes: DataSet<Node>, edges: DataSet<Edge
 
     updates.push({
       id: node.id,
-      label: `${marker} ${label}`,
+      label: `${label}  ${marker}`,
     });
   });
 
@@ -794,6 +898,8 @@ function buildGraphData(tree: MaterialCourseTree) {
 
     shape: 'box',
 
+    widthConstraint: { minimum: 190, maximum: 260 },
+
     margin: {
       top: 12,
 
@@ -807,14 +913,14 @@ function buildGraphData(tree: MaterialCourseTree) {
     borderWidth: 3,
 
     font: {
-      color: '#4a3b00',
+      color: '#ffffff',
 
       size: 17,
 
       face: 'Arial',
 
       bold: {
-        color: '#4a3b00',
+        color: '#ffffff',
 
         size: 17,
 
@@ -822,7 +928,7 @@ function buildGraphData(tree: MaterialCourseTree) {
       },
     },
 
-    color: makeNodeColor(levelColors.topic, '#D5B000', '#FFE24D'),
+    color: makeNodeColor(levelColors.topic, '#005B50', '#009688'),
 
     shadow: {
       enabled: true,
@@ -867,6 +973,8 @@ function buildGraphData(tree: MaterialCourseTree) {
 
       shape: 'box',
 
+      widthConstraint: { minimum: 160, maximum: 230 },
+
       margin: {
         top: 10,
 
@@ -880,14 +988,14 @@ function buildGraphData(tree: MaterialCourseTree) {
       borderWidth: 2,
 
       font: {
-        color: '#33334d',
+        color: '#0D47A1',
 
         size: 15,
 
         face: 'Arial',
       },
 
-      color: makeNodeColor(levelColors.chapter, '#7777B5', '#AFAFD8'),
+      color: makeNodeColor(levelColors.chapter, '#64B5F6', '#BBDEFB'),
 
       shadow: {
         enabled: true,
@@ -938,6 +1046,8 @@ function buildGraphData(tree: MaterialCourseTree) {
 
         shape: 'box',
 
+        widthConstraint: { minimum: 150, maximum: 220 },
+
         margin: {
           top: 9,
 
@@ -951,14 +1061,14 @@ function buildGraphData(tree: MaterialCourseTree) {
         borderWidth: 2,
 
         font: {
-          color: '#244646',
+          color: '#00695C',
 
           size: 14,
 
           face: 'Arial',
         },
 
-        color: makeNodeColor(levelColors.unit, '#4C9999', '#86C8C8'),
+        color: makeNodeColor(levelColors.unit, '#4DB6AC', '#B2DFDB'),
 
         shadow: {
           enabled: true,
@@ -1023,16 +1133,18 @@ function buildGraphData(tree: MaterialCourseTree) {
 
             title: `${card.title} (${cardType})`,
 
-            shape: 'ellipse',
+            shape: 'box',
+
+            widthConstraint: { minimum: 135, maximum: 190 },
 
             margin: {
-              top: 30,
+              top: 10,
 
-              right: 16,
+              right: 14,
 
-              bottom: 30,
+              bottom: 10,
 
-              left: 16,
+              left: 14,
             },
 
             borderWidth: 2,
@@ -1171,23 +1283,13 @@ function searchNode() {
 }
 
 function focusSearchResult(result: GraphNodeMeta) {
-  if (!network) {
-    return;
-  }
+  if (!network) return;
 
-  network.selectNodes([result.id]);
-
+  navigateGraphNode(result.id);
   network.focus(result.id, {
     scale: 1.15,
-
-    animation: {
-      duration: 450,
-
-      easingFunction: 'easeInOutQuad',
-    },
+    animation: { duration: 450, easingFunction: 'easeInOutQuad' },
   });
-
-  selectedNodeId.value = result.id;
 }
 
 function clearSearch() {
@@ -1240,6 +1342,7 @@ function zoomOut() {
 
 function fitGraph() {
   network?.fit({
+    maxZoomLevel: 1.05,
     animation: {
       duration: 450,
 
@@ -1249,28 +1352,11 @@ function fitGraph() {
 }
 
 function rearrangeGraph() {
-  if (!network) {
-    return;
-  }
-
-  network.setOptions({
-    physics: true,
-  });
-
-  network.stabilize(260);
-
-  network.once('stabilized', () => {
-    network?.setOptions({
-      physics: false,
-    });
-
-    fitGraph();
-  });
+  void rebuildGraph();
 }
 
 function clearSelection() {
   selectedNodeId.value = null;
-
   network?.unselectAll();
 }
 
@@ -1325,25 +1411,6 @@ function graphCardStatusColor(card: MaterialKnowledgeCardNode): string {
 
 function graphCardStatusTextColor(card: MaterialKnowledgeCardNode): string {
   return card.learning_status === 'not_started' && !card.completed ? 'grey-8' : 'white';
-}
-
-function readSelectedCard() {
-  const meta = selectedMeta.value;
-
-  if (
-    props.theme !== 'student' ||
-    !meta ||
-    meta.kind !== 'card' ||
-    !meta.chapter ||
-    !meta.unit ||
-    !meta.card ||
-    meta.card.has_quiz ||
-    meta.card.completed
-  ) {
-    return;
-  }
-
-  emit('read-card', meta.chapter, meta.unit, meta.card);
 }
 
 function quizSelectedCard() {
