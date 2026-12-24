@@ -729,37 +729,57 @@ Bloom 認知分類
 
 ---
 
-## 18. B11 與小試身手出題規則
+## 18. 小試身手出題規則
 
-目前 Frontend 在教師出題表單中加入 B11 單一知識卡限制。
-
-只要選擇：
+小試身手只收同時符合這三個條件的題目：
 
 ```text
-Bloom = B11
+Bloom = B11 / B12 / B13
++
+題型 = 選擇題 / 是非題
++
+只關聯 1 張知識卡
 ```
 
-則：
+符合條件的題目會成為該知識卡「小試身手」的候選題，不會出現在正式練習。
+
+下列題目不是小試身手題，會留在正式練習：
 
 ```text
-關聯知識卡最多只能選 1 張
+B11 / B12 / B13 的填空、除錯、解讀、實作題
+B12 / B13 掛了多張知識卡的選擇題、是非題
+B21 以上的任何題型
+```
+
+知識卡限制：
+
+```text
+B11：只能關聯 1 張知識卡。Frontend 與 Backend 都會擋下多張。
+B12 / B13：可以關聯 1 張或多張知識卡。只有掛 1 張卡、且是選擇或是非題時，才會進小試身手。
 ```
 
 若原本選了多張卡，再切換成 B11，前端只保留第一張並提示老師。
 
-Frontend 也會顯示小試身手規則提示：
+老師出題表單在選擇 B11、B12、B13 時會顯示提示。標題分別是：
 
 ```text
-B11
-+
-choice / true_false
-+
-只關聯 1 張知識卡
-↓
-符合該知識卡「小試身手」候選題條件
+B11 限定單一知識卡
+B12 限定單一知識卡
+B13 限定單一知識卡
 ```
 
-注意：`B11 + fill/debug/interpret/coding` 仍不是小試身手題，雖然前端仍限制 B11 只關聯一張知識卡。
+提示內容依目前選擇變化：
+
+```text
+選擇或是非，且只掛 1 張卡
+→ 儲存後會成為所選知識卡「小試身手」的候選題
+
+填空、除錯、解讀、實作
+→ 小試身手只收選擇題或是非題。這題仍可作為正式練習題。
+
+B12 / B13 掛了多張卡
+→ 小試身手只收只掛一張知識卡的題目。這題會留在正式練習。
+```
 
 ---
 
@@ -856,7 +876,7 @@ Backend 規則：
 ```text
 只掛該知識卡
 +
-Bloom = B11
+Bloom = B11 / B12 / B13
 +
 choice / true_false
 ```
@@ -1511,26 +1531,26 @@ CodeMirror
 | Material Image Fixed Display Area                             |   ✅ |
 | Material Tree Collapsible Hierarchy                           |   ✅ |
 | Hierarchical Partial Graph                                    |   ✅ |
-| Graph Breadcrumb / Previous Level                              |   ✅ |
-| Graph Fixed Hierarchical Layout                                |   ✅ |
+| Graph Breadcrumb / Previous Level                             |   ✅ |
+| Graph Fixed Hierarchical Layout                               |   ✅ |
 | Student Learning Progress                                     |   ✅ |
-| Unfinished Progress Red Highlight                              |   ✅ |
+| Unfinished Progress Red Highlight                             |   ✅ |
 | Knowledge Card 小試身手                                       |   ✅ |
-| Remove 「我已讀完」 Completion Path                            |   ✅ |
+| Remove 「我已讀完」 Completion Path                           |   ✅ |
 | 小試身手每題只能答一次                                        |   ✅ |
 | 小試身手作答後顯示正確答案與說明                              |   ✅ |
 | 小試身手燈泡 Knowledge Card Dialog                            |   ✅ |
 | Teacher Question CRUD                                         |   ✅ |
-| B11 Frontend Single-card Restriction                          |   ✅ |
+| B11 / B12 / B13  Frontend Single-card Restriction             |   ✅ |
 | Formal Practice Scope Cards                                   |   ✅ |
 | Hierarchical Question Filters                                 |   ✅ |
-| Question Filter Status: all / unanswered / correct / wrong      |   ✅ |
-| Hierarchical Filter Numbering 1 / 1.1 / 1.1.1                  |   ✅ |
-| Student Continue Practice                                      |   ✅ |
-| Student Answer History                                         |   ✅ |
-| Student Bloom Hidden                                           |   ✅ |
-| Question Advanced Search Collapsible Panel                     |   ✅ |
-| Answer Status Kept Outside Advanced Search                     |   ✅ |
+| Question Filter Status: all / unanswered / correct / wrong    |   ✅ |
+| Hierarchical Filter Numbering 1 / 1.1 / 1.1.1                 |   ✅ |
+| Student Continue Practice                                     |   ✅ |
+| Student Answer History                                        |   ✅ |
+| Student Bloom Hidden                                          |   ✅ |
+| Question Advanced Search Collapsible Panel                    |   ✅ |
+| Answer Status Kept Outside Advanced Search                    |   ✅ |
 | Unit / Card Filter Visible but Disabled Until Parent Selected |   ✅ |
 | Formal Question One Attempt Only                              |   ✅ |
 | Formal Question Locked by Knowledge Card Completion           |   ✅ |
@@ -1541,7 +1561,7 @@ CodeMirror
 | Teacher Material SOLO Stats                                   |   ✅ |
 | Teacher Class SOLO Stats                                      |   ✅ |
 | Teacher Individual Student SOLO Stats                         |   ✅ |
-| Teacher Stats Blue Theme                                       |   ✅ |
+| Teacher Stats Blue Theme                                      |   ✅ |
 
 ---
 
@@ -1556,7 +1576,7 @@ CodeMirror
 ↓
 展開 Chapter / Unit / Knowledge Card
 ↓
-有 B11 Quiz → 小試身手
+有 B11／B12／B13 選擇或是非題 → 小試身手
 沒有 Quiz → 我已讀完
 ↓
 完成知識卡
@@ -1567,7 +1587,7 @@ CodeMirror
 ### 小試身手
 
 ```text
-教師建立 B11 + Choice/TrueFalse + 單一 Knowledge Card 題目
+教師建立 B11／B12／B13 + 選擇或是非 + 單一 Knowledge Card 題目
 ↓
 學生在 Knowledge Card 點「小試身手」
 ↓
@@ -1648,7 +1668,7 @@ Backend Response 與 View Model 分離
 2. **正式題目與小試身手不可混用狀態邏輯**：`practice` 與 `quiz` 是不同流程。
 3. **學生端不顯示 Bloom**；Bloom 僅保留於教師出題、覆核與統計。
 4. **知識卡不再以「我已讀完」完成**；必須完成小試身手後才會標記完成並解鎖正式題目。
-5. **B11 單一知識卡目前是 Frontend 強制 UX 規則**，Backend 小試身手真正判定同時要求 Choice / True False。
+5. **小試身手只收只掛一張卡的 B11、B12、B13 選擇或是非題**。B11 只能關聯一張知識卡，Frontend 與 Backend 都會限制。B12、B13 仍可掛多張卡，那些題留在正式練習。
 6. 教師統計資料直接使用 Backend Stats API，不應由 Frontend 抓全部題目 / 作答後自行重算。
 7. **學生登入權限目前只有手動開關**；若未來要指定日期時間自動開放 / 關閉，仍需 Backend 增加排程欄位與伺服器端判斷。
 
@@ -1690,6 +1710,6 @@ Knowledge Card 小試身手
 學生「繼續上次練習」
 學生「作答歷程」
 正式題目右上角燈泡完整 Knowledge Card Dialog
-B11 前端限定單一 Knowledge Card
+B11 / B12 / B13 小試身手前端限定單一 Knowledge Card
 教師 Bloom / SOLO / 學生 SOLO 數據統計
 ```

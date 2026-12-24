@@ -157,7 +157,8 @@
                 </div>
 
                 <div class="question-form-dialog__section-description">
-                  選擇正確答案後，正解的 SOLO 依 Bloom 自動帶入（B11 為 S2、其他為 S3），其他選項為 S1，可再自行調整；學生選哪個選項，就記錄該選項的 SOLO。
+                  選擇正確答案後，正解的 SOLO 依 Bloom 自動帶入（B11 為 S2、其他為 S3），其他選項為
+                  S1，可再自行調整；學生選哪個選項，就記錄該選項的 SOLO。
                 </div>
               </div>
 
@@ -250,7 +251,9 @@
                 <div class="question-form-dialog__section-title">標準答案</div>
 
                 <div class="question-form-dialog__section-description">
-                  依題幹中的（1）、（2）順序設定答案與 SOLO；SOLO 依 Bloom 自動帶入（B11 為 S2、其他為 S3），可再自行調整。該格答對記錄設定的 SOLO，答錯一律為 S1。同一格可以再加上其他也算對的答案字串。
+                  依題幹中的（1）、（2）順序設定答案與 SOLO；SOLO 依 Bloom 自動帶入（B11 為
+                  S2、其他為 S3），可再自行調整。該格答對記錄設定的 SOLO，答錯一律為
+                  S1。同一格可以再加上其他也算對的答案字串。
                 </div>
               </div>
 
@@ -426,7 +429,8 @@
                 <div class="question-form-dialog__section-title">錯誤行與標準修正</div>
 
                 <div class="question-form-dialog__section-description">
-                  題目內容請放完整的錯誤程式碼；這裡只填「錯誤行號、修正後程式碼、SOLO、錯誤原因」。同一行可以再加上其他也算對的修正字串。全對時整題取各錯誤行最高的 SOLO。
+                  題目內容請放完整的錯誤程式碼；這裡只填「錯誤行號、修正後程式碼、SOLO、錯誤原因」。同一行可以再加上其他也算對的修正字串。全對時整題取各錯誤行最高的
+                  SOLO。
                 </div>
               </div>
 
@@ -561,7 +565,8 @@
                 <div class="question-form-dialog__section-title">程式實作設定</div>
 
                 <div class="question-form-dialog__section-description">
-                  設定學生可看到的初始程式碼、題目標註 SOLO，以及只提供教師查看的希望的答案與參考答案。
+                  設定學生可看到的初始程式碼、題目標註
+                  SOLO，以及只提供教師查看的希望的答案與參考答案。
                 </div>
               </div>
             </div>
@@ -571,7 +576,8 @@
                 <q-icon name="code" color="blue" />
               </template>
 
-              初始程式碼會提供給學生；希望的答案與參考答案只供教師覆核使用。學生實際 SOLO 仍由老師覆核或 AI 批改給定。
+              初始程式碼會提供給學生；希望的答案與參考答案只供教師覆核使用。學生實際 SOLO
+              仍由老師覆核或 AI 批改給定。
             </q-banner>
 
             <q-select
@@ -717,20 +723,30 @@
               </div>
             </div>
 
-            <q-banner v-if="isB11" rounded class="question-form-dialog__quiz-rule-banner q-mb-md">
+            <q-banner
+              v-if="isQuizBloom"
+              rounded
+              class="question-form-dialog__quiz-rule-banner q-mb-md"
+            >
               <template #avatar>
                 <q-icon name="bolt" color="amber-9" size="24px" />
               </template>
 
-              <div class="question-form-dialog__quiz-rule-title">B11 限定單一知識卡</div>
+              <div class="question-form-dialog__quiz-rule-title">
+                {{ quizRuleTitle }}
+              </div>
 
               <div class="question-form-dialog__quiz-rule-description">
-                <template v-if="isQuizEligibleType">
-                  目前題型為{{ form.type === 'choice' ? '選擇題' : '是非題' }}；儲存後，
-                  這題會成為所選知識卡「小試身手」的候選題。
+                <template v-if="isQuizEligibleType && form.knowledge_card_ids.length <= 1">
+                  目前是 {{ form.bloom_id }} 的{{
+                    form.type === 'choice' ? '選擇題' : '是非題'
+                  }}；儲存後，這題會成為所選知識卡「小試身手」的候選題。
+                </template>
+                <template v-else-if="!isQuizEligibleType">
+                  小試身手只收選擇題或是非題。這題仍可作為正式練習題。
                 </template>
                 <template v-else>
-                  B11 題目只能選擇一張知識卡；若要作為「小試身手」，題型還需使用選擇題或是非題。
+                  小試身手只收只掛一張知識卡的題目。這題掛了多張卡，會留在正式練習。
                 </template>
               </div>
 
@@ -983,7 +999,6 @@ type QuestionFormState = Omit<
   interpret_answer_description: string;
 
   interpret_solo: number;
-
 };
 
 /*
@@ -1257,7 +1272,6 @@ function createEmptyForm(): QuestionFormState {
     interpret_answer_description: '',
 
     interpret_solo: RELATIONAL_SOLO,
-
   };
 }
 
@@ -1295,6 +1309,15 @@ const isOptionType = computed(() => {
 
 const isB11 = computed(() => {
   return (form.bloom_id ?? '').toUpperCase() === 'B11';
+});
+
+const isQuizBloom = computed(() => {
+  return ['B11', 'B12', 'B13'].includes((form.bloom_id ?? '').toUpperCase());
+});
+
+const quizRuleTitle = computed(() => {
+  const bloomId = (form.bloom_id ?? '').toUpperCase();
+  return `${bloomId} 限定單一知識卡`;
 });
 
 const isQuizEligibleType = computed(() => {
@@ -1352,9 +1375,7 @@ const knowledgeCardChapterOptions = computed(() => {
 
 const knowledgeCardUnitOptions = computed(() => {
   const cards = knowledgeCardChapterFilter.value
-    ? props.knowledgeCards.filter(
-        (card) => card.chapter_name === knowledgeCardChapterFilter.value,
-      )
+    ? props.knowledgeCards.filter((card) => card.chapter_name === knowledgeCardChapterFilter.value)
     : [];
 
   const names = [
@@ -1410,10 +1431,7 @@ function handleKnowledgeCardChapterFilterChange() {
   knowledgeCardUnitFilter.value = null;
 }
 
-function filterKnowledgeCardOptions(
-  value: string,
-  update: (callback: () => void) => void,
-) {
+function filterKnowledgeCardOptions(value: string, update: (callback: () => void) => void) {
   update(() => {
     const needle = value.trim().toLowerCase();
     const base = knowledgeCardSelectOptions.value;
@@ -1421,8 +1439,7 @@ function filterKnowledgeCardOptions(
     knowledgeCardMenuOptions.value = needle
       ? base.filter(
           (card) =>
-            card.title.toLowerCase().includes(needle) ||
-            card.path.toLowerCase().includes(needle),
+            card.title.toLowerCase().includes(needle) || card.path.toLowerCase().includes(needle),
         )
       : base;
   });
