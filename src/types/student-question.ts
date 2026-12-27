@@ -90,18 +90,21 @@ export interface StudentQuestion {
 export interface StudentQuestionStructureCard {
   id: number;
   title: string;
+  sort_order?: number;
   completed: boolean;
 }
 
 export interface StudentQuestionStructureUnit {
   id: number;
   name: string;
+  sort_order?: number;
   knowledge_cards: StudentQuestionStructureCard[];
 }
 
 export interface StudentQuestionStructureChapter {
   id: number;
   name: string;
+  sort_order?: number;
   units: StudentQuestionStructureUnit[];
 }
 

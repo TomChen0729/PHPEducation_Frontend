@@ -992,12 +992,12 @@ choice / true_false
 套用篩選
 ```
 
-階層選單會顯示編號，例如：
+階層選單會顯示與課程內容相同的編號，使用教材的 `sort_order`。沒有已開放單元的章節、以及未開放單元，都不會出現在選單。例如：
 
 ```text
-1      第一章 PHP 基礎
-1.1    變數與資料型態
-1.1.1  變數宣告
+8      PHP 的狀態管理
+8.1    錯誤處理
+8.1.1  例外捕捉
 ```
 
 ### 階層式篩選行為
@@ -1541,7 +1541,7 @@ CodeMirror
 | 小試身手作答後顯示正確答案與說明                              |   ✅ |
 | 小試身手燈泡 Knowledge Card Dialog                            |   ✅ |
 | Teacher Question CRUD                                         |   ✅ |
-| B11 / B12 / B13  Frontend Single-card Restriction             |   ✅ |
+| B11 / B12 / B13 Frontend Single-card Restriction              |   ✅ |
 | Formal Practice Scope Cards                                   |   ✅ |
 | Hierarchical Question Filters                                 |   ✅ |
 | Question Filter Status: all / unanswered / correct / wrong    |   ✅ |
