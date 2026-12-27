@@ -737,13 +737,8 @@
               </div>
 
               <div class="question-form-dialog__quiz-rule-description">
-                <template v-if="isQuizEligibleType && form.knowledge_card_ids.length <= 1">
-                  目前是 {{ form.bloom_id }} 的{{
-                    form.type === 'choice' ? '選擇題' : '是非題'
-                  }}；儲存後，這題會成為所選知識卡「小試身手」的候選題。
-                </template>
-                <template v-else-if="!isQuizEligibleType">
-                  小試身手只收選擇題或是非題。這題仍可作為正式練習題。
+                <template v-if="form.knowledge_card_ids.length <= 1">
+                  目前是 {{ form.bloom_id }} 的{{ questionTypeLabel(form.type) }}；儲存後，這題會成為所選知識卡「小試身手」的候選題。
                 </template>
                 <template v-else>
                   小試身手只收只掛一張知識卡的題目。這題掛了多張卡，會留在正式練習。
@@ -1320,9 +1315,18 @@ const quizRuleTitle = computed(() => {
   return '小試身手';
 });
 
-const isQuizEligibleType = computed(() => {
-  return form.type === 'choice' || form.type === 'true_false';
-});
+function questionTypeLabel(type: string): string {
+  const labels: Record<string, string> = {
+    choice: '選擇題',
+    true_false: '是非題',
+    fill: '填空題',
+    debug: '除錯題',
+    interpret: '程式解讀',
+    coding: '程式實作',
+  };
+
+  return labels[type] ?? '題目';
+}
 
 const optionSectionTitle = computed(() => {
   return form.type === 'true_false' ? '是非題答案' : '選擇題選項';

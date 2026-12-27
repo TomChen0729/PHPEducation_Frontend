@@ -321,6 +321,45 @@
             v-else-if="selectedResultQuestion?.practice"
             class="student-question-page__history-detail"
           >
+            <div class="student-question-page__history-question">
+              <div class="student-question-page__history-label">題目內容</div>
+              <template
+                v-if="
+                  selectedResultQuestion.type === 'fill' || selectedResultQuestion.type === 'debug'
+                "
+              >
+                <CodeExampleViewer
+                  :code="selectedResultQuestion.question_content ?? ''"
+                  theme="student"
+                />
+              </template>
+              <template
+                v-else-if="
+                  selectedResultQuestion.type === 'interpret' && resultInterpretQuestionCode
+                "
+              >
+                <div v-if="resultInterpretQuestionPrompt">
+                  {{ resultInterpretQuestionPrompt }}
+                </div>
+                <CodeExampleViewer :code="resultInterpretQuestionCode" theme="student" />
+              </template>
+              <div v-else class="student-question-page__history-question-content">
+                {{ selectedResultQuestion.question_content || '—' }}
+              </div>
+              <div
+                v-if="selectedResultQuestion.options?.length"
+                class="student-question-page__history-options"
+              >
+                <div
+                  v-for="(option, index) in selectedResultQuestion.options"
+                  :key="option.id"
+                  class="student-question-page__history-option"
+                >
+                  {{ String.fromCharCode(65 + index) }}. {{ option.title }}
+                </div>
+              </div>
+            </div>
+
             <div class="student-question-page__history-summary">
               <div>
                 <div class="student-question-page__history-label">作答狀態</div>
@@ -400,6 +439,7 @@ import { computed, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import StudentQuestionList from '../../../../components/student/question/StudentQuestionList.vue';
+import CodeExampleViewer from '../../../../components/common/CodeExampleViewer.vue';
 import { studentQuestionApi } from '../../../../api/student-question.api.js';
 import { useStudentQuestions } from '../../../../composables/useStudentQuestions.js';
 import type {
@@ -445,6 +485,28 @@ const resultLoading = ref(false);
 const resultErrorMessage = ref('');
 const selectedResultQuestion = ref<StudentQuestion | null>(null);
 
+const RESULT_INTERPRET_CODE_MARKER = '<!--code-stem-->';
+
+const resultInterpretQuestionPrompt = computed(() => {
+  if (selectedResultQuestion.value?.type !== 'interpret') {
+    return '';
+  }
+
+  const content = selectedResultQuestion.value.question_content ?? '';
+  const markerIndex = content.indexOf(RESULT_INTERPRET_CODE_MARKER);
+  return markerIndex < 0 ? '' : content.slice(0, markerIndex).trim();
+});
+
+const resultInterpretQuestionCode = computed(() => {
+  if (selectedResultQuestion.value?.type !== 'interpret') {
+    return '';
+  }
+
+  const content = selectedResultQuestion.value.question_content ?? '';
+  const markerIndex = content.indexOf(RESULT_INTERPRET_CODE_MARKER);
+  return markerIndex < 0 ? '' : content.slice(markerIndex + RESULT_INTERPRET_CODE_MARKER.length).trim();
+});
+
 const filters = reactive<{
   scope: StudentPracticeScope | null;
   chapter_id: number | null;
@@ -454,7 +516,7 @@ const filters = reactive<{
   status: StudentQuestionStatusFilter;
   keyword: string;
 }>({
-  scope: 'card',
+  scope: null,
   chapter_id: null,
   unit_id: null,
   knowledge_card_id: null,
@@ -703,7 +765,7 @@ function restoreFiltersFromQuery() {
       ? null
       : scope === 'card' || scope === 'unit' || scope === 'chapter' || scope === 'course'
         ? scope
-        : 'card';
+        : null;
 
   filters.chapter_id = parsePositiveNumber(getQueryValue('chapter_id'));
   filters.unit_id = parsePositiveNumber(getQueryValue('unit_id'));
@@ -827,7 +889,7 @@ async function resetFilters() {
 }
 
 function resetFilterValues() {
-  filters.scope = 'card';
+  filters.scope = null;
   filters.chapter_id = null;
   filters.unit_id = null;
   filters.knowledge_card_id = null;

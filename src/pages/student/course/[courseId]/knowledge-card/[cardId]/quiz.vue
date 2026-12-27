@@ -168,7 +168,16 @@
           </div>
 
           <div class="student-knowledge-card-quiz-page__question-content">
-            {{ activeQuestion.question_content }}
+            <template v-if="activeQuestion.type === 'fill' || activeQuestion.type === 'debug'">
+              <CodeExampleViewer :code="activeQuestion.question_content ?? ''" theme="student" />
+            </template>
+            <template v-else-if="activeQuestion.type === 'interpret' && interpretQuestionCode">
+              <div v-if="interpretQuestionPrompt">{{ interpretQuestionPrompt }}</div>
+              <CodeExampleViewer :code="interpretQuestionCode" theme="student" />
+            </template>
+            <template v-else>
+              {{ activeQuestion.question_content }}
+            </template>
           </div>
 
           <q-banner
@@ -180,18 +189,28 @@
                 activeQuestionResultStatus === 'correct',
               'student-knowledge-card-quiz-page__result--wrong':
                 activeQuestionResultStatus === 'wrong',
+              'student-knowledge-card-quiz-page__result--pending':
+                activeQuestionResultStatus === 'pending',
             }"
           >
             <template #avatar>
               <q-icon
-                :name="activeQuestionResultStatus === 'correct' ? 'check_circle' : 'cancel'"
+                :name="
+                  activeQuestionResultStatus === 'correct'
+                    ? 'check_circle'
+                    : activeQuestionResultStatus === 'pending'
+                      ? 'schedule'
+                      : 'cancel'
+                "
               />
             </template>
 
             {{
               activeQuestionResultStatus === 'correct'
                 ? '回答正確！下方為正確答案與說明。'
-                : '回答錯誤。下方為正確答案與說明；此題不能再重答。'
+                : activeQuestionResultStatus === 'pending'
+                  ? '答案已送出，等待老師批改。此題不能再重答。'
+                  : '回答錯誤。下方為正確答案與說明；此題不能再重答。'
             }}
           </q-banner>
 
@@ -247,12 +266,34 @@
               </div>
             </div>
 
+            <template v-else-if="activeReview.subs.length > 0">
+              <div
+                v-for="item in activeReview.subs"
+                :key="item.sub_id"
+                class="student-knowledge-card-quiz-page__review-item"
+              >
+                <div>
+                  <strong>第 {{ item.sub_id }} 題</strong>
+                  {{ item.is_right ? '正確' : '錯誤' }}
+                </div>
+                <div><strong>我的答案：</strong>{{ item.my_answer || '（未作答）' }}</div>
+                <div><strong>正確答案：</strong>{{ item.correct_answer || '—' }}</div>
+                <div v-if="item.description"><strong>說明：</strong>{{ item.description }}</div>
+              </div>
+            </template>
+
             <div
               v-else
               class="student-knowledge-card-quiz-page__review-item"
             >
               <div><strong>我的答案：</strong>{{ activeReview.my_answer || '—' }}</div>
-              <div><strong>正確答案：</strong>{{ activeReview.correct_answer || '—' }}</div>
+              <div v-if="activeReview.correct_answer">
+                <strong>正確答案：</strong>{{ activeReview.correct_answer }}
+              </div>
+              <div v-else-if="activeQuestion.type === 'coding'">
+                實作題需等老師批改完成後才會提供參考答案。
+              </div>
+              <div v-else><strong>正確答案：</strong>—</div>
             </div>
 
             <div
@@ -284,6 +325,39 @@
             :options="activeQuestion.options ?? []"
             :loading="submittingQuestionId === activeQuestion.id"
             @submit="submitOption(activeQuestion.id, $event)"
+          />
+
+          <FillAnswer
+            v-else-if="!activeQuestion.answered && activeQuestion.type === 'fill'"
+            :key="`fill-${activeQuestion.id}`"
+            :sub-ids="activeQuestion.sub_ids ?? []"
+            :loading="submittingQuestionId === activeQuestion.id"
+            @submit="submitSubAnswers(activeQuestion.id, $event)"
+          />
+
+          <DebugAnswer
+            v-else-if="!activeQuestion.answered && activeQuestion.type === 'debug'"
+            :key="`debug-${activeQuestion.id}`"
+            :error-count="activeQuestion.debug_error_count ?? 0"
+            :loading="submittingQuestionId === activeQuestion.id"
+            @submit="submitSubAnswers(activeQuestion.id, $event)"
+          />
+
+          <InterpretAnswer
+            v-else-if="!activeQuestion.answered && activeQuestion.type === 'interpret'"
+            :key="`interpret-${activeQuestion.id}`"
+            :sub-id="activeQuestion.sub_ids?.[0] ?? 1"
+            :loading="submittingQuestionId === activeQuestion.id"
+            @submit="submitSubAnswers(activeQuestion.id, $event)"
+          />
+
+          <CodingAnswer
+            v-else-if="!activeQuestion.answered && activeQuestion.type === 'coding'"
+            :key="`coding-${activeQuestion.id}`"
+            :question-id="activeQuestion.id"
+            :starter-code="activeQuestion.starter_code ?? null"
+            :loading="submittingQuestionId === activeQuestion.id"
+            @submit="submitCoding(activeQuestion.id, $event)"
           />
 
           <div class="student-knowledge-card-quiz-page__question-navigation">
@@ -356,7 +430,12 @@ import { useRoute, useRouter } from 'vue-router';
 
 import ChoiceAnswer from '../../../../../../components/student/question/ChoiceAnswer.vue';
 import TrueFalseAnswer from '../../../../../../components/student/question/TrueFalseAnswer.vue';
+import FillAnswer from '../../../../../../components/student/question/FillAnswer.vue';
+import DebugAnswer from '../../../../../../components/student/question/DebugAnswer.vue';
+import InterpretAnswer from '../../../../../../components/student/question/InterpretAnswer.vue';
+import CodingAnswer from '../../../../../../components/student/question/CodingAnswer.vue';
 import KnowledgeCardHintDialog from '../../../../../../components/student/question/KnowledgeCardHintDialog.vue';
+import CodeExampleViewer from '../../../../../../components/common/CodeExampleViewer.vue';
 import { useStudentKnowledgeCardQuiz } from '../../../../../../composables/useStudentKnowledgeCardQuiz.js';
 
 import type {
@@ -402,6 +481,28 @@ const {
 } = useStudentKnowledgeCardQuiz();
 
 const activeQuestion = computed(() => quiz.value?.questions[activeIndex.value] ?? null);
+
+const INTERPRET_CODE_MARKER = '<!--code-stem-->';
+
+const interpretQuestionPrompt = computed(() => {
+  if (activeQuestion.value?.type !== 'interpret') {
+    return '';
+  }
+
+  const content = activeQuestion.value.question_content ?? '';
+  const markerIndex = content.indexOf(INTERPRET_CODE_MARKER);
+  return markerIndex < 0 ? '' : content.slice(0, markerIndex).trim();
+});
+
+const interpretQuestionCode = computed(() => {
+  if (activeQuestion.value?.type !== 'interpret') {
+    return '';
+  }
+
+  const content = activeQuestion.value.question_content ?? '';
+  const markerIndex = content.indexOf(INTERPRET_CODE_MARKER);
+  return markerIndex < 0 ? '' : content.slice(markerIndex + INTERPRET_CODE_MARKER.length).trim();
+});
 
 const activeReview = computed<StudentQuestionReview | null>(() => {
   const question = activeQuestion.value;
@@ -523,6 +624,23 @@ async function submitOption(questionId: number, optionId: number) {
   await submitQuizAnswer(courseId.value, cardId.value, questionId, {
     option_id: optionId,
   });
+}
+
+async function submitSubAnswers(questionId: number, answers: Record<string, string>) {
+  if (!quiz.value) {
+    return;
+  }
+
+  await submitQuizAnswer(courseId.value, cardId.value, questionId, { answers });
+}
+
+async function submitCoding(questionId: number, answer: string | File) {
+  if (!quiz.value) {
+    return;
+  }
+
+  const code = typeof answer === 'string' ? answer : await answer.text();
+  await submitQuizAnswer(courseId.value, cardId.value, questionId, { code });
 }
 
 function stepClass(question: StudentKnowledgeCardQuizQuestion, index: number) {
