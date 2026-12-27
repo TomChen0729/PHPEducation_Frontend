@@ -920,6 +920,11 @@ import type {
   TeacherQuestionType,
 } from '../../../types/teacher-question.js';
 
+import {
+  teacherChapterFilterOptions,
+  teacherUnitFilterOptions,
+} from '../../../utils/teacher-question-hierarchy';
+
 /*
  * ============================================================
  * Component Types
@@ -1358,39 +1363,13 @@ const allKnowledgeCardSelectOptions = computed<KnowledgeCardSelectOption[]>(() =
   });
 });
 
-const knowledgeCardChapterOptions = computed(() => {
-  const names = [
-    ...new Set(
-      props.knowledgeCards
-        .map((card) => card.chapter_name?.trim() || null)
-        .filter((name): name is string => Boolean(name)),
-    ),
-  ].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+const knowledgeCardChapterOptions = computed(() =>
+  teacherChapterFilterOptions(props.knowledgeCards),
+);
 
-  return names.map((name) => ({
-    label: name,
-    value: name,
-  }));
-});
-
-const knowledgeCardUnitOptions = computed(() => {
-  const cards = knowledgeCardChapterFilter.value
-    ? props.knowledgeCards.filter((card) => card.chapter_name === knowledgeCardChapterFilter.value)
-    : [];
-
-  const names = [
-    ...new Set(
-      cards
-        .map((card) => card.unit_name?.trim() || null)
-        .filter((name): name is string => Boolean(name)),
-    ),
-  ].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
-
-  return names.map((name) => ({
-    label: name,
-    value: name,
-  }));
-});
+const knowledgeCardUnitOptions = computed(() =>
+  teacherUnitFilterOptions(props.knowledgeCards, knowledgeCardChapterFilter.value),
+);
 
 /*
  * 章節／單元篩選後的知識卡；已選項目即使不在篩選範圍內仍保留，避免 chip 消失。
