@@ -234,6 +234,7 @@
               clearable
               label="搜尋題目名稱"
               maxlength="100"
+              @clear="clearKeyword"
               @keyup.enter="applyFilters"
             >
               <template #prepend>
@@ -548,6 +549,14 @@ function displayOrder(order: number | undefined, index: number) {
   return order && order > 0 ? order : index + 1;
 }
 
+function normalizedKeyword() {
+  return (filters.keyword ?? '').trim();
+}
+
+function clearKeyword() {
+  filters.keyword = '';
+}
+
 const chapterOptions = computed(() =>
   questionStructure.value.map((chapter, chapterIndex) => ({
     label: `${displayOrder(chapter.sort_order, chapterIndex)} ${chapter.name}`,
@@ -644,7 +653,7 @@ const activeFilterLabels = computed(() => {
     labels.push('答錯');
   }
 
-  const keyword = filters.keyword.trim();
+  const keyword = normalizedKeyword();
   if (keyword) {
     labels.push(`關鍵字：${keyword}`);
   }
@@ -722,7 +731,7 @@ function restoreFiltersFromQuery() {
     filters.unit_id ||
     filters.knowledge_card_id ||
     filters.type ||
-    filters.keyword.trim(),
+    normalizedKeyword(),
   );
 }
 
@@ -748,7 +757,7 @@ function buildFilterQuery(): Record<string, string> {
     query.type = filters.type;
   }
 
-  const keyword = filters.keyword.trim();
+  const keyword = normalizedKeyword();
   if (keyword) {
     query.keyword = keyword;
   }
@@ -771,7 +780,7 @@ function buildFilters(): StudentQuestionFilters {
     knowledge_card_id: filters.knowledge_card_id,
     type: filters.type,
     status: filters.status,
-    keyword: filters.keyword.trim() || null,
+    keyword: normalizedKeyword() || null,
   };
 }
 
