@@ -724,7 +724,7 @@
             </div>
 
             <q-banner
-              v-if="form.bloom_id && form.knowledge_card_ids.length <= 1"
+              v-if="form.bloom_id && form.knowledge_card_ids.length === 1"
               rounded
               class="question-form-dialog__quiz-rule-banner q-mb-md"
             >
