@@ -724,7 +724,7 @@
             </div>
 
             <q-banner
-              v-if="isQuizBloom"
+              v-if="form.bloom_id"
               rounded
               class="question-form-dialog__quiz-rule-banner q-mb-md"
             >
@@ -1316,13 +1316,8 @@ const isB11 = computed(() => {
   return (form.bloom_id ?? '').toUpperCase() === 'B11';
 });
 
-const isQuizBloom = computed(() => {
-  return ['B11', 'B12', 'B13'].includes((form.bloom_id ?? '').toUpperCase());
-});
-
 const quizRuleTitle = computed(() => {
-  const bloomId = (form.bloom_id ?? '').toUpperCase();
-  return `${bloomId} 限定單一知識卡`;
+  return '小試身手';
 });
 
 const isQuizEligibleType = computed(() => {
