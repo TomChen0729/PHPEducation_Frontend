@@ -724,7 +724,7 @@
             </div>
 
             <q-banner
-              v-if="form.bloom_id"
+              v-if="form.bloom_id && form.knowledge_card_ids.length <= 1"
               rounded
               class="question-form-dialog__quiz-rule-banner q-mb-md"
             >
@@ -737,12 +737,7 @@
               </div>
 
               <div class="question-form-dialog__quiz-rule-description">
-                <template v-if="form.knowledge_card_ids.length <= 1">
-                  目前是 {{ form.bloom_id }} 的{{ questionTypeLabel(form.type) }}；儲存後，這題會成為所選知識卡「小試身手」的候選題。
-                </template>
-                <template v-else>
-                  小試身手只收只掛一張知識卡的題目。這題掛了多張卡，會留在正式練習。
-                </template>
+                目前是 {{ form.bloom_id }} 的{{ questionTypeLabel(form.type) }}；儲存後，這題會成為所選知識卡「小試身手」的候選題。
               </div>
 
               <div v-if="b11SelectionAdjusted" class="question-form-dialog__quiz-rule-adjusted">
@@ -1312,7 +1307,7 @@ const isB11 = computed(() => {
 });
 
 const quizRuleTitle = computed(() => {
-  return '小試身手';
+  return '限單一知識卡';
 });
 
 function questionTypeLabel(type: string): string {
