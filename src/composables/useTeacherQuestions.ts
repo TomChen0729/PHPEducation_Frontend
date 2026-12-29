@@ -3,6 +3,10 @@ import { computed, ref } from 'vue';
 import axios from 'axios';
 
 import { teacherQuestionApi } from '../api/teacher-question.api';
+import {
+  teacherChapterFilterOptions,
+  teacherUnitFilterOptions,
+} from '../utils/teacher-question-hierarchy';
 
 import type {
   TeacherBloom,
@@ -89,39 +93,11 @@ export function useTeacherQuestions() {
     return [{ label: '全部 Bloom', value: 'all' as const }, ...options];
   });
 
-  const chapterFilterOptions = computed(() => {
-    const names = [
-      ...new Set(
-        knowledgeCards.value
-          .map((card) => card.chapter_name?.trim() || null)
-          .filter((name): name is string => Boolean(name)),
-      ),
-    ].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+  const chapterFilterOptions = computed(() => teacherChapterFilterOptions(knowledgeCards.value));
 
-    return names.map((name) => ({
-      label: name,
-      value: name,
-    }));
-  });
-
-  const unitFilterOptions = computed(() => {
-    const cards = chapterFilter.value
-      ? knowledgeCards.value.filter((card) => card.chapter_name === chapterFilter.value)
-      : [];
-
-    const names = [
-      ...new Set(
-        cards
-          .map((card) => card.unit_name?.trim() || null)
-          .filter((name): name is string => Boolean(name)),
-      ),
-    ].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
-
-    return names.map((name) => ({
-      label: name,
-      value: name,
-    }));
-  });
+  const unitFilterOptions = computed(() =>
+    teacherUnitFilterOptions(knowledgeCards.value, chapterFilter.value),
+  );
 
   const knowledgeCardFilterOptions = computed(() => {
     let cards = knowledgeCards.value;
@@ -179,9 +155,7 @@ export function useTeacherQuestions() {
             .map((card) => card.id),
         );
 
-        const hasMatchedCard = question.knowledge_cards.some((card) =>
-          matchedCardIds.has(card.id),
-        );
+        const hasMatchedCard = question.knowledge_cards.some((card) => matchedCardIds.has(card.id));
 
         if (!hasMatchedCard) {
           return false;
@@ -224,15 +198,16 @@ export function useTeacherQuestions() {
      * 載入失敗時清空 SOLO 選項
      */
     try {
-      const [questionResponse, bloomResponse, knowledgeCardResponse, soloResponse] = await Promise.all([
-        teacherQuestionApi.getQuestions(courseId),
+      const [questionResponse, bloomResponse, knowledgeCardResponse, soloResponse] =
+        await Promise.all([
+          teacherQuestionApi.getQuestions(courseId),
 
-        teacherQuestionApi.getBlooms(),
+          teacherQuestionApi.getBlooms(),
 
-        teacherQuestionApi.getKnowledgeCards(courseId),
+          teacherQuestionApi.getKnowledgeCards(courseId),
 
-        teacherQuestionApi.getSolos(),
-      ]);
+          teacherQuestionApi.getSolos(),
+        ]);
 
       questions.value = questionResponse.data.questions;
 

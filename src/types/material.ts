@@ -72,7 +72,7 @@ export interface MaterialKnowledgeCardNode {
   /* Student graph only */
   completed?: boolean;
 
-  /* Student graph only: whether this card has B11 quiz questions */
+  /* Student graph only: whether this card has quiz questions */
   has_quiz?: boolean;
 
   /* Student learning progress only */

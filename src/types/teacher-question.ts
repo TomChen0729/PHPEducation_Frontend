@@ -46,9 +46,17 @@ export interface TeacherQuestionKnowledgeCardOption {
 
   example: string | null;
 
+  unit_id?: number | null;
+
   unit_name: string | null;
 
+  unit_sort_order?: number | null;
+
+  chapter_id?: number | null;
+
   chapter_name: string | null;
+
+  chapter_sort_order?: number | null;
 }
 
 export interface TeacherQuestionKnowledgeCardListResponse {

@@ -157,7 +157,8 @@
                 </div>
 
                 <div class="question-form-dialog__section-description">
-                  選擇正確答案後，正解的 SOLO 依 Bloom 自動帶入（B11 為 S2、其他為 S3），其他選項為 S1，可再自行調整；學生選哪個選項，就記錄該選項的 SOLO。
+                  選擇正確答案後，正解的 SOLO 依 Bloom 自動帶入（B11 為 S2、其他為 S3），其他選項為
+                  S1，可再自行調整；學生選哪個選項，就記錄該選項的 SOLO。
                 </div>
               </div>
 
@@ -253,7 +254,9 @@
                 <div class="question-form-dialog__section-title">標準答案</div>
 
                 <div class="question-form-dialog__section-description">
-                  依題幹中的（1）、（2）順序設定答案與 SOLO；SOLO 依 Bloom 自動帶入（B11 為 S2、其他為 S3），可再自行調整。該格答對記錄設定的 SOLO，答錯一律為 S1。同一格可以再加上其他也算對的答案字串。
+                  依題幹中的（1）、（2）順序設定答案與 SOLO；SOLO 依 Bloom 自動帶入（B11 為
+                  S2、其他為 S3），可再自行調整。該格答對記錄設定的 SOLO，答錯一律為
+                  S1。同一格可以再加上其他也算對的答案字串。
                 </div>
               </div>
 
@@ -429,7 +432,8 @@
                 <div class="question-form-dialog__section-title">錯誤行與標準修正</div>
 
                 <div class="question-form-dialog__section-description">
-                  題目內容請放完整的錯誤程式碼；這裡只填「錯誤行號、修正後程式碼、SOLO、錯誤原因」。同一行可以再加上其他也算對的修正字串。全對時整題取各錯誤行最高的 SOLO。
+                  題目內容請放完整的錯誤程式碼；這裡只填「錯誤行號、修正後程式碼、SOLO、錯誤原因」。同一行可以再加上其他也算對的修正字串。全對時整題取各錯誤行最高的
+                  SOLO。
                 </div>
               </div>
 
@@ -564,7 +568,8 @@
                 <div class="question-form-dialog__section-title">程式實作設定</div>
 
                 <div class="question-form-dialog__section-description">
-                  設定學生可看到的初始程式碼、題目標註 SOLO，以及只提供教師查看的希望的答案與參考答案。
+                  設定學生可看到的初始程式碼、題目標註
+                  SOLO，以及只提供教師查看的希望的答案與參考答案。
                 </div>
               </div>
             </div>
@@ -574,7 +579,8 @@
                 <q-icon name="code" color="blue" />
               </template>
 
-              初始程式碼會提供給學生；希望的答案與參考答案只供教師覆核使用。學生實際 SOLO 仍由老師覆核或 AI 批改給定。
+              初始程式碼會提供給學生；希望的答案與參考答案只供教師覆核使用。學生實際 SOLO
+              仍由老師覆核或 AI 批改給定。
             </q-banner>
 
             <q-select
@@ -720,21 +726,21 @@
               </div>
             </div>
 
-            <q-banner v-if="isB11" rounded class="question-form-dialog__quiz-rule-banner q-mb-md">
+            <q-banner
+              v-if="form.bloom_id && form.knowledge_card_ids.length === 1"
+              rounded
+              class="question-form-dialog__quiz-rule-banner q-mb-md"
+            >
               <template #avatar>
                 <q-icon name="bolt" color="amber-9" size="24px" />
               </template>
 
-              <div class="question-form-dialog__quiz-rule-title">B11 限定單一知識卡</div>
+              <div class="question-form-dialog__quiz-rule-title">
+                {{ quizRuleTitle }}
+              </div>
 
               <div class="question-form-dialog__quiz-rule-description">
-                <template v-if="isQuizEligibleType">
-                  目前題型為{{ form.type === 'choice' ? '選擇題' : '是非題' }}；儲存後，
-                  這題會成為所選知識卡「小試身手」的候選題。
-                </template>
-                <template v-else>
-                  B11 題目只能選擇一張知識卡；若要作為「小試身手」，題型還需使用選擇題或是非題。
-                </template>
+                目前是 {{ form.bloom_id }} 的{{ questionTypeLabel(form.type) }}；儲存後，這題會成為所選知識卡「小試身手」的候選題。
               </div>
 
               <div v-if="b11SelectionAdjusted" class="question-form-dialog__quiz-rule-adjusted">
@@ -907,6 +913,11 @@ import type {
   TeacherQuestionType,
 } from '../../../types/teacher-question.js';
 
+import {
+  teacherChapterFilterOptions,
+  teacherUnitFilterOptions,
+} from '../../../utils/teacher-question-hierarchy';
+
 /*
  * ============================================================
  * Component Types
@@ -986,7 +997,6 @@ type QuestionFormState = Omit<
   interpret_answer_description: string;
 
   interpret_solo: number;
-
 };
 
 /*
@@ -1260,7 +1270,6 @@ function createEmptyForm(): QuestionFormState {
     interpret_answer_description: '',
 
     interpret_solo: RELATIONAL_SOLO,
-
   };
 }
 
@@ -1300,9 +1309,22 @@ const isB11 = computed(() => {
   return (form.bloom_id ?? '').toUpperCase() === 'B11';
 });
 
-const isQuizEligibleType = computed(() => {
-  return form.type === 'choice' || form.type === 'true_false';
+const quizRuleTitle = computed(() => {
+  return '限單一知識卡';
 });
+
+function questionTypeLabel(type: string): string {
+  const labels: Record<string, string> = {
+    choice: '選擇題',
+    true_false: '是非題',
+    fill: '填空題',
+    debug: '除錯題',
+    interpret: '程式解讀',
+    coding: '程式實作',
+  };
+
+  return labels[type] ?? '題目';
+}
 
 const optionSectionTitle = computed(() => {
   return form.type === 'true_false' ? '是非題答案' : '選擇題選項';
@@ -1338,41 +1360,13 @@ const allKnowledgeCardSelectOptions = computed<KnowledgeCardSelectOption[]>(() =
   });
 });
 
-const knowledgeCardChapterOptions = computed(() => {
-  const names = [
-    ...new Set(
-      props.knowledgeCards
-        .map((card) => card.chapter_name?.trim() || null)
-        .filter((name): name is string => Boolean(name)),
-    ),
-  ].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+const knowledgeCardChapterOptions = computed(() =>
+  teacherChapterFilterOptions(props.knowledgeCards),
+);
 
-  return names.map((name) => ({
-    label: name,
-    value: name,
-  }));
-});
-
-const knowledgeCardUnitOptions = computed(() => {
-  const cards = knowledgeCardChapterFilter.value
-    ? props.knowledgeCards.filter(
-        (card) => card.chapter_name === knowledgeCardChapterFilter.value,
-      )
-    : [];
-
-  const names = [
-    ...new Set(
-      cards
-        .map((card) => card.unit_name?.trim() || null)
-        .filter((name): name is string => Boolean(name)),
-    ),
-  ].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
-
-  return names.map((name) => ({
-    label: name,
-    value: name,
-  }));
-});
+const knowledgeCardUnitOptions = computed(() =>
+  teacherUnitFilterOptions(props.knowledgeCards, knowledgeCardChapterFilter.value),
+);
 
 /*
  * 章節／單元篩選後的知識卡；已選項目即使不在篩選範圍內仍保留，避免 chip 消失。
@@ -1413,10 +1407,7 @@ function handleKnowledgeCardChapterFilterChange() {
   knowledgeCardUnitFilter.value = null;
 }
 
-function filterKnowledgeCardOptions(
-  value: string,
-  update: (callback: () => void) => void,
-) {
+function filterKnowledgeCardOptions(value: string, update: (callback: () => void) => void) {
   update(() => {
     const needle = value.trim().toLowerCase();
     const base = knowledgeCardSelectOptions.value;
@@ -1424,8 +1415,7 @@ function filterKnowledgeCardOptions(
     knowledgeCardMenuOptions.value = needle
       ? base.filter(
           (card) =>
-            card.title.toLowerCase().includes(needle) ||
-            card.path.toLowerCase().includes(needle),
+            card.title.toLowerCase().includes(needle) || card.path.toLowerCase().includes(needle),
         )
       : base;
   });

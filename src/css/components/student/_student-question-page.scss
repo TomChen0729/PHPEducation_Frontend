@@ -447,6 +447,33 @@
     gap: 18px;
   }
 
+  &__history-question {
+    padding: 16px;
+    background: #fff;
+    border: 1px solid #e3e8ea;
+    border-radius: 12px;
+  }
+
+  &__history-question-content {
+    color: #37474f;
+    font-size: 14px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+  }
+
+  &__history-options {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  &__history-option {
+    padding: 10px 12px;
+    color: #37474f;
+    background: #f7f9fa;
+    border-radius: 8px;
+  }
+
   &__history-summary {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
