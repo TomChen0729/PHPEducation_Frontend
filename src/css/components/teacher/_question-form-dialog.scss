@@ -255,6 +255,10 @@
     white-space: nowrap;
   }
 
+  &__option-multiline {
+    grid-column: 1 / -1;
+  }
+
   &__option-fields {
     display: grid;
 

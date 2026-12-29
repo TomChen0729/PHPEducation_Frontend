@@ -333,6 +333,8 @@
   }
 
   &__reviewed-option-title {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     font-weight: 600;
     line-height: 1.5;
   }

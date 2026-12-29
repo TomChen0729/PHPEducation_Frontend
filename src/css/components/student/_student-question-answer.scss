@@ -85,6 +85,8 @@
   }
 
   &__option-title {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     color: #263238;
 
     font-size: 15px;

@@ -192,6 +192,9 @@
                 <div class="question-form-dialog__option-fields">
                   <q-input
                     v-model="option.title"
+                    :type="form.type === 'choice' ? 'textarea' : 'text'"
+                    :autogrow="form.type === 'choice'"
+                    :class="{ 'question-form-dialog__option-multiline': form.type === 'choice' }"
                     outlined
                     dense
                     :label="`選項 ${index + 1} *`"
